@@ -1,7 +1,7 @@
 /* Enrichr → Cytoscape core logic. Pure functions, no DOM. Runs in the browser and in Node (for tests). */
 (function (root) {
 "use strict";
-const VERSION = "1.4.0";
+const VERSION = "1.5.0";
 
 /* ================= byte-level checks & decoding ================= */
 function sniffBinary(bytes) {
@@ -279,7 +279,9 @@ function metaColumns(terms) {
     const isInt = numeric && vals.every(v => /^[+-]?\d+$/.test(v) && Math.abs(+v) < 2147483647);
     let out = src; while (RESERVED.has(out.toLowerCase()) || used.has(out.toLowerCase())) out = "Enrichr " + out;
     used.add(out.toLowerCase());
-    return { src, out, kind: !numeric ? "string" : isInt ? "int" : "float" };
+    // P-/q-values are probabilities: always Double, even when every value happens to be a whole number (e.g. Enrichr's all-0 "Old P-value").
+    const prob = /p[-_ .]?val|q[-_ .]?val|fdr/i.test(src);
+    return { src, out, kind: !numeric ? "string" : isInt && !prob ? "int" : "float" };
   });
 }
 function metaValue(raw, kind) {
@@ -363,19 +365,25 @@ const NODE_BASE = ["name", "label", "type", "gene_symbol", "library", "adj_p_val
 const BASE_FLOAT = ["adj_p_value", "p_value", "neg_log10_metric", "combined_score", "odds_ratio", "gene_ratio", "node_size", "degree_centrality"];
 const nodeCols = net => NODE_BASE.concat(net.mcols.map(c => c.out));
 const isNull = v => v === null || v === undefined || (typeof v === "number" && !isFinite(v));
-function cell(v) { return isNull(v) ? "" : String(v).replace(/[\t\r\n]+/g, " "); }
-function toTSV(cols, rows) { return cols.join("\t") + "\n" + rows.map(r => cols.map(c => cell(r[c])).join("\t")).join("\n") + "\n"; }
-function edgesTSV(net) { return toTSV(EDGE_COLS, net.edges); }
-function nodesTSV(net) { return toTSV(nodeCols(net), net.nodes); }
+function cell(v, isFloat) {
+  if (isNull(v)) return "";
+  // Cytoscape's table import types a column from its text: write Double columns with a decimal point (0 -> 0.0).
+  if (isFloat && typeof v === "number" && Number.isInteger(v)) return v.toFixed(1);
+  return String(v).replace(/[\t\r\n]+/g, " ");
+}
+function toTSV(cols, rows, floats) { return cols.join("\t") + "\n" + rows.map(r => cols.map(c => cell(r[c], floats && floats.has(c))).join("\t")).join("\n") + "\n"; }
+const floatCols = net => new Set(BASE_FLOAT.concat(net.mcols.filter(c => c.kind === "float").map(c => c.out)));
+function edgesTSV(net) { return toTSV(EDGE_COLS, net.edges, new Set(BASE_FLOAT)); }
+function nodesTSV(net) { return toTSV(nodeCols(net), net.nodes, floatCols(net)); }
 function filteredTermsTSV(pass, header) {
   const cols = header.includes("Library") ? header : header.concat(["Library"]);
   return toTSV(cols, pass.map(t => ({ ...t.meta, Library: t.meta.Library !== undefined ? t.meta.Library : t.lib })));
 }
 function cyjs(net, positions, netAttrs) {
   const cols = nodeCols(net);
-  const floats = new Set(BASE_FLOAT.concat(net.mcols.filter(c => c.kind === "float").map(c => c.out)));
+  const floats = floatCols(net);
   const nodes = net.nodes.map(n => {
-    const d = { id: n.name, shared_name: n.name };
+    const d = { id: n.name };
     cols.forEach(c => { if (!isNull(n[c])) d[c] = n[c]; });
     const el = { data: d };
     const p = positions && positions.get(n.name);
@@ -383,7 +391,7 @@ function cyjs(net, positions, netAttrs) {
     return el;
   });
   const edges = net.edges.map((e, i) => {
-    const d = { id: "e" + i, name: `${e.source} (contains) ${e.target}`, shared_name: `${e.source} (contains) ${e.target}` };
+    const d = { id: "e" + i, name: `${e.source} (contains) ${e.target}` };
     EDGE_COLS.forEach(c => { if (!isNull(e[c])) d[c] = e[c]; });
     return { data: d };
   });
@@ -647,7 +655,7 @@ function makeReport(state, sel, net, v, names, hashes, metricName) {
   Object.entries(names).forEach(([k, n]) => L.push(`  ${n}  ${hashes[k]}`));
   L.push(``, `HOW TO OPEN IN CYTOSCAPE`, `  File > Import > Network from File > ${names.cyjs}`, `  File > Import > Styles from File > ${names.style}, then choose style "Enrichr bipartite".`,
     `  Note: Cytoscape reads every number in a .cyjs file as Double (decimal), including whole-number columns such as Rank.`,
-    `  If you need Integer column types, use the table route: import ${names.edges} as a network (new network collection), then ${names.nodes} as node table columns keyed on "name".`, ``);
+    `  If you need Integer column types, use the table route: import ${names.edges} as a network (new network collection), then ${names.nodes} as node table columns: File > Import > Table from File, "Import Data as: Node Table Columns", "Where to Import Table Data: To a Network Collection", key column "shared name" in the network and "name" in the file.`, ``);
   return L.join("\n");
 }
 

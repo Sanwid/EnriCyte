@@ -11,16 +11,30 @@ No install and no server. Your data never leaves your computer.
 
 ## Use
 
-1. Open `enrichr_to_cytoscape.html` in a browser (Chrome, Edge, Firefox or Safari).
-2. Drop in one or more Enrichr result tables. These are the `.txt` files from Enrichr's "Export entries to table"; gseapy CSV/TSV output also works.
-3. Pick the cutoff column (adjusted P by default) and the value. A term is kept when **value ≤ cutoff (inclusive)**.
-4. Optional:
-   - set a minimum number of genes per term
-   - set a top-N limit
-   - choose which libraries to include
+1. **Get the Enrichr table.**
+   1. In Enrichr, open your results and pick a library tab.
+   2. Switch to the *Table* view and click *Export entries to table*.
+   3. Don't open and re-save the file in Excel. Excel can turn gene names such as SEPTIN2 or MARCHF1 into dates.
+2. **Open `enrichr_to_cytoscape.html`** in a browser: Chrome, Edge, Firefox or Safari.
+3. **Drop in one or more result tables.** gseapy CSV and TSV output also works.
+4. **Choose the cutoff.** The default is adjusted P-value (FDR) ≤ 0.05, **inclusive**.
+   - The curve and the preset buttons show how many terms pass at each cutoff.
+   - An FDR above 0.25 triggers a warning.
+5. **Optional settings:**
+   - minimum genes per term
+   - top-N limit
+   - which libraries to include (checkboxes)
    - untick individual terms
-   - give each term its own copy of its genes instead of sharing one node per gene
-5. Click **Download everything (.zip, verified)**.
+   - give each term its own copy of its genes
+   An invalid entry is highlighted and blocks export. It is never silently replaced.
+6. **Click Download everything (.zip, verified).**
+   - The export box first shows what will be exported: counts and settings.
+   - The zip name records the cutoff and the term count, e.g. `KEGG_2021_Human_network_FDR0.05_173terms.zip`.
+   - After the download, the tool confirms what was saved.
+
+**Guard rails**
+- A file identical to one already loaded is skipped.
+- Selecting libraries from different species, such as human and mouse, triggers a warning. Enrichr upper-cases symbols, so for example MDM2 from both species becomes one node.
 
 ### Open in Cytoscape
 
@@ -31,7 +45,7 @@ No install and no server. Your data never leaves your computer.
 
 **Table route (keeps Integer column types)**
 1. Import `*_edges.tsv` as a network into a **new network collection**. Set `source` as Source, `target` as Target and `interaction` as Interaction Type.
-2. Import `*_nodes.tsv` as node table columns keyed on `name`.
+2. Import `*_nodes.tsv` with *File → Import → Table from File*. Choose *Node Table Columns* and *To a Network Collection*, and key it on `shared name` (network) = `name` (file). Choosing *To selected networks only* with no network selected fails with "Please select at least one network".
 
 Cytoscape reads every number in a `.cyjs` file as Double, so whole-number columns such as `Rank` arrive as decimals in the fast route. The values themselves are identical in both routes.
 
@@ -96,7 +110,7 @@ Gene colour follows `degree_centrality` on a linear scale of the actual value. T
 ```
 cd tests
 python3 run_tests.py     # 31 end-to-end cases
-python3 mutate.py        # plants 9 bugs and checks they are caught
+python3 mutate.py        # plants 10 bugs and checks they are caught
 ```
 
 Requirements: Node.js and Playwright with Chromium.
@@ -107,7 +121,8 @@ Also checked manually: a test network was loaded in Cytoscape 3.10.5 (macOS) via
 
 ## Limitations
 
-- **Synthetic test data only.** The test inputs are synthetic, shaped like Enrichr output. Check the warnings when you load your own real exports.
+- **Genuine exports cover one gene list.** `tests/real_data` holds genuine Enrichr API exports, fetched 2026-11-27 for one 99-gene human list and one 34-gene mouse list. They cover KEGG_2021_Human, GO_Biological_Process_2023, Reactome_2022, MSigDB_Hallmark_2020, KEGG_2019_Mouse and mouse GO BP, plus gseapy 1.3.2 output. Other libraries and future Enrichr format changes are not covered, so read the load messages for your own files.
+- **Excel round-trip is simulated.** The test covers CRLF line endings, Windows-1252 encoding, dates and E-notation. It has not been produced by real Excel.
 - **Large networks.** Very large networks (e.g. thousands of GO terms at a loose cutoff) export fine, but Cytoscape will be slow. The preview is skipped above 3,000 nodes.
 - **No term merging.** The tool does not merge redundant terms (e.g. GO parent/child). Use a top-N limit or a stricter cutoff to keep maps readable.
 

@@ -173,6 +173,13 @@ def check_bundle(res, expected, case, merged_terms):
     # Double columns are written with a decimal point
     raw_cy = get(".cyjs")
     if re.search(r'"node_size":\s*\d+[,\n}]', raw_cy): fails.append("node_size written as integer")
+    if '"shared_name"' in raw_cy.split('"elements"', 1)[1]: fails.append("cyjs elements carry shared_name (duplicates Cytoscape's 'shared name')")
+    # table route: Cytoscape types a column from its text, so Double columns must not be all whole numbers
+    PROB = re.compile(r"p[-_ .]?val|q[-_ .]?val|fdr", re.I)
+    for c in nh:
+        if c in ("adj_p_value", "p_value", "combined_score", "odds_ratio", "degree_centrality", "node_size") or PROB.search(c):
+            vals = [r[c] for r in nodes if r.get(c, "") != ""]
+            if vals and all(re.fullmatch(r"[+-]?\d+", v) for v in vals): fails.append(f"nodes.tsv column {c} would import as Integer"); break
     return fails
 
 RESERVED = set()
@@ -210,6 +217,7 @@ f = write("basic_KEGG_table.txt", HDR, basic_rows()); case("basic tab file", [f]
 case("basic, P-value metric, cutoff 1e-4", [f], {"metric": "p", "cut": "1e-4"})
 case("basic, min 5 genes, top 10", [f], {"minGenes": 5, "topN": 10})
 case("basic, per-term gene copies", [f], {"geneMode": "copy", "cut": "0.25"})
+case("invalid 'minimum genes' blocks export", [f], {"minGenes": "0"}, expect="no-export", must_contain=["Minimum genes must be a whole number"])
 case("cutoff text invalid ('0,05') keeps previous cutoff", [f], {"cut": "0,05"}, expect="export", must_contain=["previous cutoff"])
 
 bnd = [row("Exactly 0.05", ["A1", "A2"], "0.001", "0.05"), row("Sci 5e-2", ["A3"], "0.001", "5e-2"),
@@ -218,6 +226,12 @@ bnd = [row("Exactly 0.05", ["A1", "A2"], "0.001", "0.05"), row("Sci 5e-2", ["A3"
 f = write("boundary.txt", HDR, bnd); case("FDR boundary is inclusive (<=)", [f], {"cut": "0.05"}, expect_terms={"Exactly 0.05", "Sci 5e-2", "Just below", "Zero"})
 
 f = write("crlf_bom.txt", HDR, basic_rows(15), nl="\r\n", bom=True); case("Windows line endings + BOM", [f])
+# Simulated Excel "Save as Text (Tab delimited)": CRLF, Windows-1252, gene names turned into dates, P-values in E notation,
+# a term containing a comma wrapped in quotes.
+xl = basic_rows(12)
+for r_ in xl: r_[2] = f"{float(r_[2]):.2E}"; r_[3] = f"{float(r_[3]):.2E}"
+xl[0][8] = "1-Sep;2-Mar;TP53"; xl[1][0] = '"Signalling, café pathway"'
+f = write("excel_roundtrip.txt", HDR, xl, nl="\r\n", enc="cp1252"); case("simulated Excel round-trip (CRLF, cp1252, dates, E-notation, quotes)", [f], {"cut": "1"}, must_contain=["Excel turned them into dates", "not valid UTF-8"])
 f = write("mac_cr.txt", HDR, basic_rows(10), nl="\r"); case("old Mac CR line endings", [f])
 f = write("utf16_excel.txt", HDR, basic_rows(10), enc="utf-16"); case("UTF-16 (Excel Unicode Text)", [f], must_contain=["UTF-16"])
 lat = basic_rows(5); lat[0][0] = "Régulation café"
@@ -274,6 +288,22 @@ p = os.path.join(WORK, "empty.txt"); open(p, "wb").write(b""); case("empty file 
 p = os.path.join(WORK, "header_only.txt"); open(p, "w").write("\t".join(HDR) + "\n"); case("header-only file is rejected", [p], expect="no-export", must_contain=["no data rows"])
 p = os.path.join(WORK, "page.txt"); open(p, "w").write("<!DOCTYPE html><html><body>Error</body></html>"); case("HTML error page is rejected", [p], expect="no-export", must_contain=["HTML"])
 p = os.path.join(WORK, "dupcol.txt"); open(p, "w").write("Term\tGenes\tP-value\tP-value\nA\tB\t0.1\t0.1\n"); case("duplicate column names are rejected", [p], expect="no-export", must_contain=["Duplicate column names"])
+
+# ---- genuine Enrichr API exports (tests/real_data, fetched 2026-11-27 for a 99-gene p53/apoptosis/inflammation list) ----
+RD = os.path.join(HERE, "real_data")
+if os.path.isdir(RD):
+    R_ = lambda n: os.path.join(RD, n)
+    for lib in ["KEGG_2021_Human", "GO_Biological_Process_2023", "Reactome_2022", "MSigDB_Hallmark_2020"]:
+        case(f"REAL Enrichr export: {lib}", [R_(f"{lib}_table.txt")])
+    case("REAL: four human libraries merged, FDR 0.01", [R_(f"{l}_table.txt") for l in ["KEGG_2021_Human", "GO_Biological_Process_2023", "Reactome_2022", "MSigDB_Hallmark_2020"]], {"cut": "0.01"}, must_contain=["several libraries"])
+    case("REAL: GO BP, top 50, min 5 genes, per-term copies", [R_("GO_Biological_Process_2023_table.txt")], {"topN": 50, "minGenes": 5, "geneMode": "copy"})
+    case("REAL: raw P-value cutoff 1e-10 on Reactome", [R_("Reactome_2022_table.txt")], {"metric": "p", "cut": "1e-10"})
+    case("REAL: gseapy reports.txt (Gene_set column)", [R_("gseapy_Enrichr.human.enrichr.reports.txt")])
+    case("REAL: gseapy results CSV", [R_("gseapy_results.csv")])
+    case("REAL: gseapy results TSV", [R_("gseapy_results.tsv")])
+    case("REAL: gseapy CSV + reports with differently formatted numbers", [R_("gseapy_results.csv"), R_("gseapy_Enrichr.human.enrichr.reports.txt")], must_contain=["DIFFERENT values"])
+    case("REAL: mouse KEGG 2019", [R_("mouse_KEGG_2019_Mouse_table.txt")])
+    case("REAL: human + mouse libraries mixed is flagged", [R_("KEGG_2021_Human_table.txt"), R_("mouse_KEGG_2019_Mouse_table.txt")], must_contain=["different species"])
 
 big = []
 gp = [f"BIG{i}" for i in range(20000)]

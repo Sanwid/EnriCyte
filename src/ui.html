@@ -64,12 +64,16 @@ tr.fail td{opacity:.45}
 .legend{display:flex;gap:16px;font-size:12px;color:var(--muted);margin-top:6px;flex-wrap:wrap}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:middle;margin-right:4px}
 .sq{display:inline-block;width:10px;height:10px;vertical-align:middle;margin-right:4px}
-.msg{padding:8px 10px;border-radius:6px;background:var(--bg);margin-top:8px;font-size:13px;border-left:3px solid var(--line)}
+.msg{overflow-wrap:anywhere;padding:8px 10px;border-radius:6px;background:var(--bg);margin-top:8px;font-size:13px;border-left:3px solid var(--line)}
 .msg.warn{border-left-color:var(--warn)} .msg.warn b.lvl{color:var(--warn)}
 .msg.error{border-left-color:var(--err)} .msg.error b.lvl{color:var(--err)}
 .msg.ok{border-left-color:var(--ok)} .msg.ok b.lvl{color:var(--ok)}
 .msg details{margin-top:4px} .msg details summary{font-weight:400;font-size:12px;color:var(--muted)}
 .msg ul{margin:4px 0 0;padding-left:18px;max-height:160px;overflow:auto;font-size:12px}
+.libs label{display:flex;gap:6px;align-items:center;font-weight:400;margin:4px 0;word-break:break-word}
+.libs small{margin-left:auto;white-space:nowrap}
+.start ol{margin:6px 0 0;padding-left:20px} .start li{margin:6px 0}
+body.empty .needs-data{display:none}
 .exports button{width:100%;margin-top:6px;text-align:left}
 details summary{cursor:pointer;font-weight:600}
 code{background:var(--bg);padding:1px 4px;border-radius:4px}
@@ -78,7 +82,7 @@ code{background:var(--bg);padding:1px 4px;border-radius:4px}
 #verify li.f{color:var(--err);font-weight:600}
 </style>
 </head>
-<body>
+<body class="empty">
 <header>
   <h1>Enrichr to Cytoscape <small id="ver"></small></h1>
   <p>Load Enrichr result tables, pick an FDR cutoff, export a term–gene network ready for Cytoscape. Everything runs in your browser; no data leaves your computer.</p>
@@ -96,8 +100,8 @@ code{background:var(--bg);padding:1px 4px;border-radius:4px}
     <h2>2. Filter</h2>
     <label for="metric">Cutoff on</label>
     <select id="metric">
-      <option value="adjP">Adjusted P-value (FDR, Benjamini–Hochberg)</option>
-      <option value="p">Raw P-value (no multiple-testing correction)</option>
+      <option value="adjP">Adjusted P-value (FDR) — recommended</option>
+      <option value="p">Raw P-value (not corrected)</option>
     </select>
     <label for="cut">Keep terms with value ≤ <span id="cutLbl"></span> <small>(inclusive)</small></label>
     <input type="range" id="cutSlider" min="-10" max="0" step="0.01" value="-1.30103" aria-label="Cutoff (log scale)">
@@ -108,9 +112,8 @@ code{background:var(--bg);padding:1px 4px;border-radius:4px}
     <input type="number" id="minGenes" min="1" step="1" value="1">
     <label for="topN">Keep at most N top terms <small>(0 = no limit)</small></label>
     <input type="number" id="topN" min="0" step="1" value="0">
-    <label for="libFilter">Libraries</label>
-    <select id="libFilter" multiple size="3"></select>
-    <small>Ctrl/Cmd-click to choose several.</small>
+    <div id="libBox" hidden><label>Libraries to include</label>
+    <div id="libFilter" class="libs" role="group" aria-label="Libraries to include"></div></div>
   </div>
 
   <div class="card">
@@ -146,7 +149,17 @@ code{background:var(--bg);padding:1px 4px;border-radius:4px}
 </aside>
 
 <section>
-  <div class="card">
+  <div class="card start" id="startCard">
+    <h2>Getting started</h2>
+    <ol>
+      <li><b>Get the Enrichr table.</b> In Enrichr, open your results, pick a library tab (e.g. KEGG_2021_Human), switch to the <i>Table</i> view and click <i>Export entries to table</i>. You get a <code>.txt</code> file; do not open and re-save it in Excel (Excel can turn gene names such as SEPTIN2 or MARCHF1 into dates).</li>
+      <li><b>Load it</b> with the box on the left. You can add several libraries; each keeps its name.</li>
+      <li><b>Choose the cutoff.</b> The default keeps terms with adjusted P-value (FDR) ≤ 0.05. The curve shows how many terms pass at each cutoff.</li>
+      <li><b>Download everything</b>. The zip holds the Cytoscape network, style, tables and a report; the report records exactly what was exported and why.</li>
+    </ol>
+    <p class="muted">Gene-set analysis output from gseapy (CSV or TSV) works too. Nothing is uploaded: the file is read inside your browser.</p>
+  </div>
+  <div class="card needs-data">
     <div class="stats">
       <div class="stat"><b id="sTerms">0</b><span>terms pass / <i id="sTotal">0</i> loaded</span></div>
       <div class="stat"><b id="sGenes">0</b><span>unique genes</span></div>
@@ -156,7 +169,7 @@ code{background:var(--bg);padding:1px 4px;border-radius:4px}
     <div id="filterMsg"></div>
   </div>
 
-  <div class="grid2">
+  <div class="grid2 needs-data">
     <div class="card">
       <h2>Terms passing vs cutoff</h2>
       <svg id="curve" viewBox="0 0 520 260" width="100%" role="img" aria-label="Number of terms passing at each cutoff"></svg>
@@ -169,7 +182,7 @@ code{background:var(--bg);padding:1px 4px;border-radius:4px}
     </div>
   </div>
 
-  <div class="card">
+  <div class="card needs-data">
     <h2>Network preview</h2>
     <div class="row" style="margin-bottom:8px;flex-wrap:wrap">
       <button id="relayout" style="flex:0 0 auto">Re-run layout</button>
@@ -184,7 +197,7 @@ code{background:var(--bg);padding:1px 4px;border-radius:4px}
     </div>
   </div>
 
-  <div class="card">
+  <div class="card needs-data">
     <h2>Terms</h2>
     <div class="row" style="margin-bottom:8px">
       <input type="text" id="search" placeholder="Search terms or genes">
@@ -208,7 +221,7 @@ code{background:var(--bg);padding:1px 4px;border-radius:4px}
 "use strict";
 const E = window.E2C;
 const $ = id => document.getElementById(id);
-const state = { terms: [], excluded: new Set(), sortK: "adjP", sortAsc: true, net: null, inputs: [], fileIssues: [], hasAdj: true, cutText: "0.05", cut: 0.05 };
+const state = { terms: [], excluded: new Set(), sortK: "adjP", sortAsc: true, net: null, inputs: [], fileIssues: [], hasAdj: true, cutText: "0.05", cut: 0.05, badSettings: [], nameEdited: false };
 $("ver").textContent = "v" + E.VERSION;
 
 /* ---------- loading ---------- */
@@ -223,6 +236,8 @@ async function loadFiles(files){
     try {
       if (f.size > 200 * 1024 * 1024) throw new Error("File is larger than 200 MB; this is unlikely to be an Enrichr table.");
       const bytes = new Uint8Array(await f.arrayBuffer());
+      const hash = E.sha256(bytes), dupOf = state.inputs.find(i => i.sha256 === hash);
+      if (dupOf){ entry.summary = `• ${f.name}: identical to ${dupOf.name}, which is already loaded; skipped`; state.fileIssues.push(entry); continue; }
       const res = E.parseEnrichr(bytes, f.name);
       entry.issues = res.issues;
       if (res.ok){
@@ -230,7 +245,7 @@ async function loadFiles(files){
         entry.issues = entry.issues.concat(m.issues);
         state.terms.push(...m.added);
         if (!res.mapping.adjP){ state.hasAdj = false; }
-        state.inputs.push({ name: f.name, size: f.size, sha256: E.sha256(bytes), rows: res.rows.length });
+        state.inputs.push({ name: f.name, size: f.size, sha256: hash, rows: res.rows.length });
         entry.summary = `✓ ${f.name}: ${m.added.length} terms loaded`;
         entry.mapping = res.mapping;
       } else entry.summary = `✗ ${f.name} was not loaded`;
@@ -244,23 +259,35 @@ function renderLoad(){
   $("loadMsg").innerHTML = state.fileIssues.map(e => {
     const bad = e.summary.startsWith("✗");
     const map = e.mapping ? `<div class="map">Columns used: Term = <b>${esc(e.mapping.term)}</b>, Genes = <b>${esc(e.mapping.genes)}</b>, P = <b>${esc(e.mapping.p || "—")}</b>, Adjusted P = <b>${esc(e.mapping.adjP || "—")}</b>${e.mapping.lib ? `, Library = <b>${esc(e.mapping.lib)}</b>` : ""}</div>` : "";
-    return `<div class="msg ${bad ? "error" : "ok"}"><b class="lvl">${esc(e.summary)}</b>${map}</div>` + e.issues.map(issueHTML).join("");
+    return `<div class="msg ${bad ? "error" : e.summary.startsWith("•") ? "" : "ok"}"><b class="lvl">${esc(e.summary)}</b>${map}</div>` + e.issues.map(issueHTML).join("");
   }).join("") + (state.fileIssues.length ? `<button id="clearAll" style="margin-top:8px">Clear all</button>` : "");
-  if ($("clearAll")) $("clearAll").onclick = () => { state.terms = []; state.excluded.clear(); state.inputs = []; state.fileIssues = []; state.hasAdj = true; renderLoad(); refreshLibs(); update(); };
+  if ($("clearAll")) $("clearAll").onclick = () => { state.terms = []; state.excluded.clear(); state.inputs = []; state.fileIssues = []; state.hasAdj = true; if (!state.nameEdited) $("netName").value = "Enrichr network"; renderLoad(); refreshLibs(); update(); };
 }
+function selectedLibs(){ return new Set([...document.querySelectorAll("#libFilter input:checked")].map(i => i.value)); }
 function refreshLibs(){
   const libs = [...new Set(state.terms.map(t => t.lib))];
-  const sel = $("libFilter"); const prevAll = [...sel.options].map(o => o.value); const prevSel = new Set([...sel.selectedOptions].map(o => o.value));
-  sel.innerHTML = libs.map(l => `<option value="${esc(l)}" ${!prevAll.includes(l) || prevSel.has(l) ? "selected" : ""}>${esc(l)}</option>`).join("");
-  sel.size = Math.min(Math.max(libs.length, 2), 6);
+  const box = $("libFilter"); const prevAll = [...box.querySelectorAll("input")].map(i => i.value); const prevSel = selectedLibs();
+  const count = l => state.terms.filter(t => t.lib === l).length;
+  box.innerHTML = libs.map(l => `<label><input type="checkbox" value="${esc(l)}" ${!prevAll.includes(l) || prevSel.has(l) ? "checked" : ""}> ${esc(l)} <small>${count(l)} terms</small></label>`).join("");
+  box.querySelectorAll("input").forEach(i => i.onchange = update);
+  $("libBox").hidden = libs.length === 0;
+  document.body.classList.toggle("empty", state.terms.length === 0);
+  if (!state.nameEdited && libs.length) $("netName").value = (libs.length === 1 ? libs[0] : `${libs.length} libraries`) + " network";
 }
 
 /* ---------- options ---------- */
+// Whole-number settings: an invalid entry is highlighted and blocks export (it is never silently replaced).
+function readInt(id, min){
+  const raw = $(id).value.trim(), ok = /^\d+$/.test(raw) && +raw >= min;
+  $(id).classList.toggle("invalid", !ok);
+  return ok ? +raw : null;
+}
 function opts(){
-  const minG = parseInt($("minGenes").value, 10), topN = parseInt($("topN").value, 10);
+  const minG = readInt("minGenes", 1), topN = readInt("topN", 0);
+  state.badSettings = [minG === null ? "Minimum genes must be a whole number of 1 or more." : null, topN === null ? "Top-N must be a whole number (0 = no limit)." : null].filter(Boolean);
   return { metric: $("metric").value, cutoff: state.cut, cutoffText: state.cutText,
-    minGenes: Number.isInteger(minG) && minG >= 1 ? minG : 1, topN: Number.isInteger(topN) && topN > 0 ? topN : 0,
-    libs: new Set([...$("libFilter").selectedOptions].map(o => o.value)), excluded: state.excluded, geneMode: $("geneMode").value };
+    minGenes: minG === null ? 1 : minG, topN: topN === null ? 0 : topN,
+    libs: selectedLibs(), excluded: state.excluded, geneMode: $("geneMode").value };
 }
 function setCutText(txt, fromSlider){
   const v = E.strictNum(txt);
@@ -288,15 +315,21 @@ function update(){
   if (capped) msgs.push(["warn", `${capped} more terms pass the cutoff but were dropped by the top-N limit.`]);
   const invalid = [...sel.reasons.values()].filter(r => r === "cutoff value missing/invalid").length;
   if (invalid) msgs.push(["warn", `${invalid} term(s) have no valid ${o.metric === "p" ? "P-value" : "adjusted P-value"} and cannot pass. See the load messages.`]);
-  if (state.terms.length && !sel.pass.length) msgs.push(["error", "No terms pass. Loosen the cutoff or check the library selection."]);
+  state.badSettings.forEach(m => msgs.push(["error", m + " Export is blocked until it is fixed."]));
+  if (state.terms.length && !o.libs.size) msgs.push(["error", "No library is ticked. Tick at least one under Libraries to include."]);
+  else if (state.terms.length && !sel.pass.length) msgs.push(["error", "No terms pass. Loosen the cutoff, lower the minimum genes, or tick more libraries."]);
+  if (o.metric === "adjP" && state.cut > 0.25) msgs.push(["warn", `An FDR cutoff of ${state.cutText} is unusually permissive${state.cut >= 1 ? " (it keeps every term)" : ""}. Common choices are 0.05 or 0.1.`]);
+  if (state.excluded.size) msgs.push(["warn", `${state.excluded.size} term(s) are unticked by hand and will not be exported. They are listed in the report.`]);
   const libs = new Set(sel.pass.map(t => t.lib));
   if (libs.size > 1 && o.metric === "adjP") msgs.push(["warn", "Terms come from several libraries. Enrichr adjusts P-values within each library, so the FDR is controlled per library, not across the merged set."]);
   if (o.metric === "p") msgs.push(["warn", "You are filtering on the raw P-value, which is not corrected for testing many terms."]);
+  const species = new Set([...o.libs].map(l => /human|hsa|homo/i.test(l) ? "human" : /mouse|mmu|mus_/i.test(l) ? "mouse" : /rat\b|rno|rattus/i.test(l) ? "rat" : null).filter(Boolean));
+  if (species.size > 1) msgs.push(["warn", `The selected libraries look like they come from different species (${[...species].join(", ")}). Enrichr writes gene symbols in upper case, so the same symbol from both species becomes ONE gene node. Untick one species unless that is what you want.`]);
   if (net.nodes.length > 3000) msgs.push(["warn", `Large network (${net.nodes.length} nodes). The preview is skipped above 3000 nodes; exports work, but run a layout in Cytoscape.`]);
   $("filterMsg").innerHTML = msgs.map(([l, m]) => `<div class="msg ${l}"><b class="lvl">${l === "error" ? "Error" : "Check"}:</b> ${esc(m)}</div>`).join("");
-  const has = sel.pass.length > 0;
+  const has = sel.pass.length > 0 && !state.badSettings.length;
   ["exAll","exCyjs","exEdges","exNodes","exTerms","exReport"].forEach(id => $(id).disabled = !has);
-  $("verify").innerHTML = has ? `<small>Exports are re-read and checked against the input before every download.</small>` : "";
+  $("verify").innerHTML = has ? `<div class="msg"><b class="lvl">Ready to export:</b> ${sel.pass.length} terms, ${net.geneTerms.size} genes, ${net.edges.length} edges.<br><small>${esc(summaryText(o))}. Every file is re-read and checked against your input before it downloads.</small></div>` : "";
   const csv = sel.pass.map(t => t.cs).filter(isFinite);
   $("csMin").textContent = csv.length ? fmtNum(Math.min(...csv)) : "–"; $("csMax").textContent = csv.length ? fmtNum(Math.max(...csv)) : "–";
   const dcv = [...net.geneTerms.values()].map(v => v.length / sel.pass.length);
@@ -306,6 +339,12 @@ function update(){
 }
 
 /* ---------- exports ---------- */
+function summaryText(o){
+  return `${o.metric === "p" ? "P-value" : "Adjusted P-value"} ≤ ${o.cutoffText}; min ${o.minGenes} gene(s); ${o.topN ? "top " + o.topN + " terms" : "no top-N limit"}; libraries: ${[...o.libs].join(", ")}; gene nodes ${o.geneMode === "shared" ? "shared" : "copied per term"}`;
+}
+function done(name, r){
+  const v = $("verify"); v.insertAdjacentHTML("beforeend", `<div class="msg ok"><b class="lvl">Downloaded ${esc(name)}</b><br><small>${r.sel.pass.length} terms, ${r.net.geneTerms.size} genes, ${r.net.edges.length} edges. ${esc(summaryText(current.o))}.</small></div>`);
+}
 function runExport(){
   const positions = state.net && state.net.nodes.length ? new Map(state.net.nodes.map(n => [n.name, n])) : null;
   // only use positions if they cover every node in the current network
@@ -326,22 +365,22 @@ function download(name, data, type){
 }
 function busy(fn){ $("verify").innerHTML = `<div class="msg"><b class="lvl">Building and verifying exports…</b> Large networks can take several seconds.</div>`; setTimeout(fn, 30); }
 $("exAll").onclick = () => busy(() => { const r = runExport(); if (!r) return;
-  const base = r.reportName.replace(/_REPORT\.txt$/, "");
+  const base = r.reportName.replace(/_REPORT\.txt$/, "") + "_" + (current.o.metric === "p" ? "P" : "FDR") + String(current.o.cutoffText).replace(/[^\w.-]+/g, "") + "_" + r.sel.pass.length + "terms";
   const z = E.zip([{ name: r.names.cyjs, data: r.files.cyjs }, { name: r.names.style, data: r.files.style }, { name: r.names.edges, data: r.files.edges },
     { name: r.names.nodes, data: r.files.nodes }, { name: r.names.terms, data: r.files.terms }, { name: r.reportName, data: r.report }]);
-  download(base + ".zip", z, "application/zip"); });
-$("exCyjs").onclick = () => busy(() => { const r = runExport(); if (r) download(r.names.cyjs, r.files.cyjs, "application/json"); });
-$("exEdges").onclick = () => busy(() => { const r = runExport(); if (r) download(r.names.edges, r.files.edges, "text/tab-separated-values"); });
-$("exNodes").onclick = () => busy(() => { const r = runExport(); if (r) download(r.names.nodes, r.files.nodes, "text/tab-separated-values"); });
-$("exTerms").onclick = () => busy(() => { const r = runExport(); if (r) download(r.names.terms, r.files.terms, "text/tab-separated-values"); });
-$("exReport").onclick = () => busy(() => { const r = runExport(); if (r) download(r.reportName, r.report, "text/plain"); });
+  download(base + ".zip", z, "application/zip"); done(base + ".zip", r); });
+$("exCyjs").onclick = () => busy(() => { const r = runExport(); if (r) { download(r.names.cyjs, r.files.cyjs, "application/json"); done(r.names.cyjs, r); } });
+$("exEdges").onclick = () => busy(() => { const r = runExport(); if (r) { download(r.names.edges, r.files.edges, "text/tab-separated-values"); done(r.names.edges, r); } });
+$("exNodes").onclick = () => busy(() => { const r = runExport(); if (r) { download(r.names.nodes, r.files.nodes, "text/tab-separated-values"); done(r.names.nodes, r); } });
+$("exTerms").onclick = () => busy(() => { const r = runExport(); if (r) { download(r.names.terms, r.files.terms, "text/tab-separated-values"); done(r.names.terms, r); } });
+$("exReport").onclick = () => busy(() => { const r = runExport(); if (r) { download(r.reportName, r.report, "text/plain"); done(r.reportName, r); } });
 $("exStyle").onclick = () => download("enrichr_bipartite_style.xml", E.STYLE_XML, "application/xml");
 
 /* ---------- presets & charts ---------- */
 function fmtNum(v){ return Math.abs(v) >= 100 ? v.toFixed(0) : String(+v.toPrecision(3)); }
 function fmtP(v){ if (!isFinite(v)) return "—"; if (v === 0) return "0"; return v < 0.001 ? v.toExponential(2) : String(+v.toPrecision(3)); }
 function eligible(o){ return state.terms.filter(t => o.libs.has(t.lib) && t.n >= o.minGenes && !state.excluded.has(E.keyOf(t))); }
-function drawPresets(){
+function drawPresets(){ if (!state.terms.length){ $("presets").innerHTML = ""; return; }
   const o = opts(), el = eligible(o);
   $("presets").innerHTML = ["0.001","0.01","0.05","0.1","0.25"].map(p => {
     const n = el.filter(t => E.metricOf(t, o.metric) <= +p).length;
@@ -521,7 +560,9 @@ drop.addEventListener("drop", e => loadFiles([...e.dataTransfer.files]));
 $("cutSlider").oninput = e => { const v = 10 ** parseFloat(e.target.value); const txt = String(+v.toPrecision(2)); $("cut").value = txt; setCutText(txt, true); };
 $("cut").onchange = e => setCutText(e.target.value);
 $("cut").onkeydown = e => { if (e.key === "Enter") setCutText(e.target.value); };
-["metric","minGenes","topN","libFilter"].forEach(id => $(id).onchange = update);
+["metric","minGenes","topN"].forEach(id => $(id).onchange = update);
+["minGenes","topN"].forEach(id => $(id).oninput = update);
+$("netName").oninput = () => { state.nameEdited = true; };
 $("geneMode").onchange = () => { state.net = null; update(); };
 $("search").oninput = drawTable; $("onlyPass").onchange = drawTable;
 $("showGeneLabels").onchange = draw;
