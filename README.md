@@ -37,9 +37,30 @@ Cytoscape reads every number in a `.cyjs` file as Double, so whole-number column
 
 ### Colours
 
-Term colour follows the **actual Combined Score** on a linear scale. The lowest exported term is palest (`#f6c9a8`) and the highest is darkest (`#b8361a`). The legend and `_REPORT.txt` state the exact values at both ends. Terms without a Combined Score are grey. Term size is the number of overlapping genes.
+Term colour follows the **actual Combined Score** on a linear scale. The lowest exported term is palest (`#f6c9a8`) and the highest is darkest (`#b8361a`). The legend and `_REPORT.txt` state the exact values at both ends. Terms without a Combined Score are grey. Term size is the number of overlapping genes. Gene colour follows the selected gene centrality (see below).
 
 Combined Score is usually right-skewed, so a few very high terms can make the rest look similar. The raw `combined_score` column is on every term node if you want to remap it in Cytoscape.
+
+### Centrality and hub genes
+
+Centrality is computed on the **exported** network, so every value changes with the cutoff, filters and libraries. The graph is the term–gene network at gene-symbol level, unweighted and undirected. In per-term-copy mode, each copy of a gene gets its symbol's values.
+
+| Attribute | Definition |
+|---|---|
+| `degree` | Number of neighbours. For a gene: exported terms containing it. For a term: its genes. |
+| `degree_centrality` | Bipartite-normalised degree: degree ÷ size of the opposite node set. For a gene: ÷ number of exported terms. For a term: ÷ number of unique genes. This equals `networkx.bipartite.degree_centrality`. |
+| `betweenness` | Exact shortest-path betweenness (Brandes 2001) over all term and gene nodes, normalised as networkx does for undirected graphs: raw ÷ ((n−1)(n−2)). It is skipped if nodes × edges > 3×10⁸, and the report says so. |
+| `is_hub` | Gene is in the top X% of genes by the selected centrality (default 10%). With k = ceil(X% × genes), every gene tied with the k-th value is included, so there can be more than k hubs. A gene whose value is 0 is never a hub. |
+
+The **Gene centrality** dropdown (degree centrality or betweenness) does two things:
+- It sets gene colour, on a linear scale of the actual value, with the range shown in the legend.
+- It decides which genes are hubs.
+
+All metrics are exported whichever one you pick. Hub genes get a dark border in the preview and in Cytoscape. They are also listed in `*_hub_genes.tsv` and in the report.
+
+Caveats:
+- These are hubs of an *enrichment* network, meaning genes shared by many enriched terms. They are not protein-interaction hubs.
+- Redundant, overlapping terms (common in GO) inflate the degree and betweenness of the genes they share. Consider a top-N limit or a single library.
 
 ### What the zip contains
 
@@ -50,6 +71,7 @@ Combined Score is usually right-skewed, so a few very high terms can make the re
 | `*_edges.tsv` | One row per term–gene pair, with P, adjusted P, combined score and odds ratio |
 | `*_nodes.tsv` | One row per node. Term rows carry every original Enrichr column, plus `overlap_k`, `term_set_size` and `gene_ratio` |
 | `*_filtered_terms.tsv` | The passing Enrichr rows, exactly as they appear in the input |
+| `*_hub_genes.tsv` | Hub genes with degree, degree centrality, betweenness and their terms |
 | `*_REPORT.txt` | Input files with SHA-256, the exact selection rule, each excluded term and the reason, all input warnings, verification results, and SHA-256 of every output |
 
 ## Input validation
@@ -82,13 +104,13 @@ Combined Score is usually right-skewed, so a few very high terms can make the re
 
 ```
 cd tests
-python3 run_tests.py     # 31 end-to-end cases
-python3 mutate.py        # plants 6 bugs and checks they are caught
+python3 run_tests.py     # 33 end-to-end cases
+python3 mutate.py        # plants 11 bugs and checks they are caught
 ```
 
-Requirements: Node.js and Playwright with Chromium.
+Requirements: Node.js, Playwright with Chromium, and Python with `networkx`.
 
-The tests drive the real HTML in headless Chromium. They compare the exported zip against an independent Python re-implementation of the selection rules, which shares no code with the tool. Latest results are in `tests/last_results.txt`.
+The tests drive the real HTML in headless Chromium. They compare the exported zip against an independent Python re-implementation of the selection rules, which shares no code with the tool. Betweenness and degree centrality are checked against networkx, and the hub rule is recomputed independently. Latest results are in `tests/last_results.txt`.
 
 Also checked manually: a test network was loaded in Cytoscape 3.10.5 (macOS) via CyREST. Node and edge counts, attribute values, layout positions and style mappings all matched.
 
