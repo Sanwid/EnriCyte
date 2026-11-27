@@ -2,8 +2,6 @@ PASS  basic tab file
 PASS  basic, P-value metric, cutoff 1e-4
 PASS  basic, min 5 genes, top 10
 PASS  basic, per-term gene copies
-PASS  basic, hubs by betweenness, top 20%
-PASS  basic, per-term copies + betweenness hubs
 PASS  cutoff text invalid ('0,05') keeps previous cutoff
 PASS  FDR boundary is inclusive (<=)
 PASS  Windows line endings + BOM
@@ -30,5 +28,5 @@ PASS  empty file is rejected
 PASS  header-only file is rejected
 PASS  HTML error page is rejected
 PASS  duplicate column names are rejected
-PASS  large file: 6000 terms (GO-sized) (load 256 ms, export 18579 ms)
-33 passed, 0 failed, 33 cases
+PASS  large file: 6000 terms (GO-sized) (load 249 ms, export 16212 ms)
+31 passed, 0 failed, 31 cases

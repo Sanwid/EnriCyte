@@ -120,13 +120,6 @@ code{background:var(--bg);padding:1px 4px;border-radius:4px}
       <option value="shared">Shared: one node per gene (keeps topology)</option>
       <option value="copy">Per-term copies (each term gets its own gene nodes)</option>
     </select>
-    <label for="geneMetric">Gene centrality (colours genes, picks hubs)</label>
-    <select id="geneMetric">
-      <option value="degree_centrality">Degree centrality</option>
-      <option value="betweenness">Betweenness centrality</option>
-    </select>
-    <label for="hubPct">Hub genes = top % of genes</label>
-    <input type="number" id="hubPct" min="1" max="100" step="1" value="10">
     <label for="netName">Network name</label>
     <input type="text" id="netName" value="Enrichr network">
   </div>
@@ -141,7 +134,6 @@ code{background:var(--bg);padding:1px 4px;border-radius:4px}
       <button id="exEdges" disabled>Edge table (.tsv)</button>
       <button id="exNodes" disabled>Node table (.tsv)</button>
       <button id="exTerms" disabled>Filtered Enrichr table (.tsv)</button>
-      <button id="exHubs" disabled>Hub genes (.tsv)</button>
       <button id="exReport" disabled>Report (.txt)</button>
     </details>
     <details style="margin-top:10px"><summary>How to open in Cytoscape</summary>
@@ -187,18 +179,9 @@ code{background:var(--bg);padding:1px 4px;border-radius:4px}
     <canvas id="net"></canvas>
     <div class="legend">
       <span>Term colour = Combined Score: <span id="csMin"></span> <span style="display:inline-block;width:70px;height:10px;vertical-align:middle;background:linear-gradient(90deg,#f6c9a8,#b8361a)"></span> <span id="csMax"></span> (linear; grey = no score). Size = genes.</span>
-      <span>Gene colour = <span id="gmName">degree centrality</span>: <span id="dcMin"></span> <span style="display:inline-block;width:70px;height:10px;vertical-align:middle;background:linear-gradient(90deg,#b9d7f0,#14548f)"></span> <span id="dcMax"></span> (linear); dark border = hub gene</span>
+      <span>Gene colour = degree centrality (terms containing the gene ÷ exported terms): <span id="dcMin"></span> <span style="display:inline-block;width:70px;height:10px;vertical-align:middle;background:linear-gradient(90deg,#b9d7f0,#14548f)"></span> <span id="dcMax"></span> (linear)</span>
       <span>Drag nodes, scroll to zoom, drag background to pan.</span>
     </div>
-  </div>
-
-  <div class="card">
-    <h2>Centrality &amp; hub genes</h2>
-    <small id="hubInfo"></small>
-    <div id="hubWrap" style="max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:8px"><table><thead><tr>
-      <th data-h="gene">Gene</th><th data-h="n_terms">Terms</th><th data-h="degree_centrality">Degree centrality</th><th data-h="betweenness">Betweenness</th><th data-h="hub">Hub</th>
-    </tr></thead><tbody id="hubBody"></tbody></table></div>
-    <small>Computed on the exported network, so values change with the cutoff. These are hubs of the enrichment network (genes shared by many enriched terms), not protein-interaction hubs; redundant overlapping terms (common in GO) inflate them.</small>
   </div>
 
   <div class="card">
@@ -222,7 +205,7 @@ code{background:var(--bg);padding:1px 4px;border-radius:4px}
 /* Enrichr → Cytoscape core logic. Pure functions, no DOM. Runs in the browser and in Node (for tests). */
 (function (root) {
 "use strict";
-const VERSION = "1.3.0";
+const VERSION = "1.4.0";
 
 /* ================= byte-level checks & decoding ================= */
 function sniffBinary(bytes) {
@@ -488,7 +471,7 @@ const keyOf = t => t.lib + "::" + t.term;
 
 /* ================= meta columns ================= */
 const RESERVED = new Set(["id", "name", "shared_name", "selected", "suid", "label", "type", "gene_symbol", "library", "adj_p_value", "p_value",
-  "neg_log10_metric", "combined_score", "odds_ratio", "overlap_k", "term_set_size", "gene_ratio", "n_genes", "n_terms", "degree", "degree_centrality", "betweenness", "is_hub", "node_border_width", "terms",
+  "neg_log10_metric", "combined_score", "odds_ratio", "overlap_k", "term_set_size", "gene_ratio", "n_genes", "n_terms", "degree", "degree_centrality", "terms",
   "node_size", "node_color", "label_size", "shape", "source_file", "source_line"]);
 function metaColumns(terms) {
   const order = [], seen = new Set();
@@ -520,82 +503,21 @@ function mix(a, b, s) {
   const pa = [1, 3, 5].map(i => parseInt(a.substr(i, 2), 16)), pb = [1, 3, 5].map(i => parseInt(b.substr(i, 2), 16));
   return "#" + pa.map((v, i) => Math.round(v + (pb[i] - v) * s).toString(16).padStart(2, "0")).join("");
 }
-/* ================= centrality ================= */
-// Computed on the exported term–gene network at gene-SYMBOL level (one node per gene, one per term),
-// unweighted and undirected. In per-term-copy mode every copy of a gene gets its symbol's values.
-const BTW_LIMIT = 3e8; // nodes × edges above which exact betweenness is skipped (would freeze the browser)
-const GENE_METRICS = { degree_centrality: "Degree centrality", betweenness: "Betweenness centrality" };
-let centralityCache = { sig: null, value: null };
-function centrality(pass) {
-  const sig = pass.map(keyOf).join("\u0001");
-  if (centralityCache.sig === sig) return centralityCache.value;
-  const termIdx = new Map(), geneIdx = new Map(), names = [];
-  pass.forEach(t => { termIdx.set(keyOf(t), names.length); names.push(null); });
-  pass.forEach(t => t.genes.forEach(g => { if (!geneIdx.has(g)) { geneIdx.set(g, names.length); names.push(g); } }));
-  const n = names.length, nT = pass.length, nG = geneIdx.size;
-  const adj = Array.from({ length: n }, () => []);
-  let m = 0;
-  pass.forEach(t => { const a = termIdx.get(keyOf(t)); t.genes.forEach(g => { const b = geneIdx.get(g); adj[a].push(b); adj[b].push(a); m++; }); });
-  const deg = adj.map(a => a.length);
-  const dc = deg.map((d, i) => i < nT ? d / nG : d / nT); // bipartite normalisation
-  let btw = null, btwSkipped = null;
-  if (n * m <= BTW_LIMIT) {
-    // Brandes (2001), unweighted. Normalised like networkx (undirected): raw / ((n-1)(n-2)).
-    const CB = new Float64Array(n), sigma = new Float64Array(n), dist = new Int32Array(n), delta = new Float64Array(n);
-    const S = new Int32Array(n), Q = new Int32Array(n);
-    const P = Array.from({ length: n }, () => []);
-    for (let s = 0; s < n; s++) {
-      let top = 0, qh = 0, qt = 0;
-      for (let i = 0; i < n; i++) { P[i].length = 0; sigma[i] = 0; dist[i] = -1; delta[i] = 0; }
-      sigma[s] = 1; dist[s] = 0; Q[qt++] = s;
-      while (qh < qt) { const v = Q[qh++]; S[top++] = v;
-        for (const w of adj[v]) {
-          if (dist[w] < 0) { dist[w] = dist[v] + 1; Q[qt++] = w; }
-          if (dist[w] === dist[v] + 1) { sigma[w] += sigma[v]; P[w].push(v); } } }
-      while (top > 0) { const w = S[--top];
-        for (const v of P[w]) delta[v] += sigma[v] / sigma[w] * (1 + delta[w]);
-        if (w !== s) CB[w] += delta[w]; }
-    }
-    const scale = n > 2 ? 1 / ((n - 1) * (n - 2)) : 0;
-    btw = Array.from(CB, x => x * scale);
-  } else btwSkipped = `network too large for exact betweenness (${n} nodes × ${m} edges); tighten the cutoff`;
-  const pick = i => ({ degree: deg[i], degree_centrality: dc[i], betweenness: btw ? btw[i] : null });
-  const value = { term: new Map([...termIdx].map(([k, i]) => [k, pick(i)])), gene: new Map([...geneIdx].map(([g, i]) => [g, pick(i)])),
-    nNodes: n, nEdges: m, btwSkipped };
-  centralityCache = { sig, value };
-  return value;
-}
-// Hub genes: the top `pct` % of genes by the chosen metric (k = ceil(pct/100 × genes), at least 1).
-// Every gene tied with the k-th value is included; genes whose value is 0 are never hubs.
-function hubRule(geneVals, pct) {
-  const vals = [...geneVals.values()].filter(v => v !== null && isFinite(v)).sort((a, b) => b - a);
-  if (!vals.length) return { threshold: null, k: 0, hubs: new Set() };
-  const k = Math.max(1, Math.ceil(pct / 100 * vals.length));
-  const threshold = vals[k - 1];
-  const hubs = new Set([...geneVals].filter(([, v]) => v !== null && v >= threshold && v > 0).map(([g]) => g));
-  return { threshold, k, hubs };
-}
-
 function buildNetwork(pass, allTerms, o) {
-  // o: {metric, geneMode:'shared'|'copy', geneMetric:'degree_centrality'|'betweenness', hubPct}
+  // o: {metric, geneMode:'shared'|'copy'}
   const mcols = metaColumns(allTerms);
   const nodes = new Map(), edges = [];
   const geneTerms = new Map();
   pass.forEach(t => t.genes.forEach(g => { if (!geneTerms.has(g)) geneTerms.set(g, []); geneTerms.get(g).push(t.term); }));
-  const cen = centrality(pass);
-  let geneMetric = o.geneMetric || "degree_centrality";
-  const notes = [];
-  if (geneMetric === "betweenness" && cen.btwSkipped) { notes.push(`Betweenness not computed: ${cen.btwSkipped}. Gene colour and hubs use degree centrality instead.`); geneMetric = "degree_centrality"; }
-  const hubPct = o.hubPct > 0 && o.hubPct <= 100 ? o.hubPct : 10;
-  const geneVals = new Map([...cen.gene].map(([g, c]) => [g, c[geneMetric]]));
-  const hub = hubRule(geneVals, hubPct);
-  let gMin = Infinity, gMax = -Infinity; geneVals.forEach(v => { if (v !== null) { gMin = Math.min(gMin, v); gMax = Math.max(gMax, v); } });
   const sig = pass.map(t => -Math.log10(Math.max(metricOf(t, o.metric), 1e-300)));
   // Term colour = Combined Score, linear on the actual value, from the lowest (pale) to the highest (dark red) exported term.
   const csVal = pass.map(t => isFinite(t.cs) ? t.cs : NaN);
   const fin = csVal.filter(isFinite);
   const cMin = fin.reduce((a, b) => Math.min(a, b), Infinity), cMax = fin.reduce((a, b) => Math.max(a, b), -Infinity);
   const maxN = pass.reduce((a, t) => Math.max(a, t.n), 1);
+  // Degree centrality on the exported network: gene = (terms containing it) / (exported terms); term = (its genes) / (unique genes).
+  const nTermsOut = pass.length, nGenesOut = geneTerms.size;
+  let minDeg = Infinity, maxDeg = 0; geneTerms.forEach(v => { minDeg = Math.min(minDeg, v.length); maxDeg = Math.max(maxDeg, v.length); });
   const nameCount = {}; pass.forEach(t => { nameCount[t.term] = (nameCount[t.term] || 0) + 1; });
   const taken = new Set(o.geneMode === "shared" ? geneTerms.keys() : []);
   const termId = new Map();
@@ -604,15 +526,14 @@ function buildNetwork(pass, allTerms, o) {
     while (taken.has(id)) id += " (term)";
     taken.add(id); termId.set(keyOf(t), id);
     const s = !isFinite(csVal[i]) ? null : cMax > cMin ? (csVal[i] - cMin) / (cMax - cMin) : 1;
-    const c = cen.term.get(keyOf(t));
     nodes.set(id, {
       name: id, label: t.term, type: "term", library: t.lib,
       adj_p_value: isFinite(t.adjP) ? t.adjP : null, p_value: isFinite(t.p) ? t.p : null, neg_log10_metric: sig[i],
       combined_score: isFinite(t.cs) ? t.cs : null, odds_ratio: isFinite(t.or) ? t.or : null,
-      ...overlapParts(t.overlap), n_genes: t.n, degree: c.degree, degree_centrality: c.degree_centrality, betweenness: c.betweenness,
+      ...overlapParts(t.overlap), n_genes: t.n, degree: t.n, degree_centrality: t.n / nGenesOut,
       source_file: t.file, source_line: t.line,
       node_size: Math.round((35 + 45 * Math.sqrt(t.n / maxN)) * 10) / 10,
-      node_color: s === null ? "#BDBDBD" : mix("#f6c9a8", "#b8361a", s), node_border_width: 0, label_size: 14, shape: "ROUND_RECTANGLE",
+      node_color: s === null ? "#BDBDBD" : mix("#f6c9a8", "#b8361a", s), label_size: 14, shape: "ROUND_RECTANGLE",
       ...Object.fromEntries(mcols.map(c => [c.out, metaValue(t.meta[c.src], c.kind)])),
     });
   });
@@ -621,16 +542,14 @@ function buildNetwork(pass, allTerms, o) {
     t.genes.forEach(g => {
       let gid = g;
       if (o.geneMode === "copy") { gid = `${g} @ ${tid}`; while (taken.has(gid)) gid += " (gene)"; taken.add(gid); }
+      const deg = geneTerms.get(g).length;
       if (!nodes.has(gid)) {
-        const c = cen.gene.get(g), v = geneVals.get(g);
-        const s = v === null ? 0 : gMax > gMin ? (v - gMin) / (gMax - gMin) : 0.5; // linear in the chosen metric's actual value
-        const isHub = hub.hubs.has(g);
+        const s = maxDeg > minDeg ? (deg - minDeg) / (maxDeg - minDeg) : 0.5; // linear in degree centrality (constant denominator)
         nodes.set(gid, {
           name: gid, label: g, type: "gene", gene_symbol: g,
-          n_terms: geneTerms.get(g).length, degree: c.degree, degree_centrality: c.degree_centrality, betweenness: c.betweenness,
-          is_hub: isHub, terms: geneTerms.get(g).join("; "),
+          n_terms: deg, degree: deg, degree_centrality: deg / nTermsOut, terms: geneTerms.get(g).join("; "),
           node_size: Math.round((18 + (o.geneMode === "shared" ? 22 * Math.sqrt(s) : 0)) * 10) / 10,
-          node_color: mix("#b9d7f0", "#14548f", s), node_border_width: isHub ? 4 : 0, label_size: 10, shape: "ELLIPSE",
+          node_color: mix("#b9d7f0", "#14548f", s), label_size: 10, shape: "ELLIPSE",
         });
       }
       edges.push({ source: tid, target: gid, interaction: "contains", term: t.term, gene: g, library: t.lib,
@@ -638,25 +557,20 @@ function buildNetwork(pass, allTerms, o) {
         combined_score: isFinite(t.cs) ? t.cs : null, odds_ratio: isFinite(t.or) ? t.or : null });
     });
   });
-  const hubList = [...hub.hubs].map(g => ({ gene: g, ...cen.gene.get(g), n_terms: geneTerms.get(g).length, terms: geneTerms.get(g).join("; ") }))
-    .sort((a, b) => (b[geneMetric] - a[geneMetric]) || (a.gene < b.gene ? -1 : 1));
-  return { nodes: [...nodes.values()], edges, mcols, termId, geneTerms, centrality: cen,
-    geneMetric, hubPct, hub, hubList, geneRange: [gMin, gMax], notes };
+  return { nodes: [...nodes.values()], edges, mcols, termId, geneTerms };
 }
 
 /* ================= exports ================= */
 const EDGE_COLS = ["source", "target", "interaction", "term", "gene", "library", "adj_p_value", "p_value", "combined_score", "odds_ratio"];
 const NODE_BASE = ["name", "label", "type", "gene_symbol", "library", "adj_p_value", "p_value", "neg_log10_metric", "combined_score", "odds_ratio",
-  "overlap_k", "term_set_size", "gene_ratio", "n_genes", "n_terms", "degree", "degree_centrality", "betweenness", "is_hub", "terms", "source_file", "source_line", "node_size", "node_color", "node_border_width", "label_size", "shape"];
-const BASE_FLOAT = ["adj_p_value", "p_value", "neg_log10_metric", "combined_score", "odds_ratio", "gene_ratio", "node_size", "degree_centrality", "betweenness", "node_border_width"];
+  "overlap_k", "term_set_size", "gene_ratio", "n_genes", "n_terms", "degree", "degree_centrality", "terms", "source_file", "source_line", "node_size", "node_color", "label_size", "shape"];
+const BASE_FLOAT = ["adj_p_value", "p_value", "neg_log10_metric", "combined_score", "odds_ratio", "gene_ratio", "node_size", "degree_centrality"];
 const nodeCols = net => NODE_BASE.concat(net.mcols.map(c => c.out));
 const isNull = v => v === null || v === undefined || (typeof v === "number" && !isFinite(v));
 function cell(v) { return isNull(v) ? "" : String(v).replace(/[\t\r\n]+/g, " "); }
 function toTSV(cols, rows) { return cols.join("\t") + "\n" + rows.map(r => cols.map(c => cell(r[c])).join("\t")).join("\n") + "\n"; }
 function edgesTSV(net) { return toTSV(EDGE_COLS, net.edges); }
 function nodesTSV(net) { return toTSV(nodeCols(net), net.nodes); }
-const HUB_COLS = ["gene", "n_terms", "degree", "degree_centrality", "betweenness", "terms"];
-function hubsTSV(net) { return toTSV(HUB_COLS, net.hubList); }
 function filteredTermsTSV(pass, header) {
   const cols = header.includes("Library") ? header : header.concat(["Library"]);
   return toTSV(cols, pass.map(t => ({ ...t.meta, Library: t.meta.Library !== undefined ? t.meta.Library : t.lib })));
@@ -711,10 +625,7 @@ const STYLE_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
         <passthroughMapping attributeName="label_size" attributeType="integer"/>
       </visualProperty>
       <visualProperty name="NODE_LABEL_COLOR" default="#1D2330"/>
-      <visualProperty name="NODE_BORDER_WIDTH" default="0.0">
-        <passthroughMapping attributeName="node_border_width" attributeType="float"/>
-      </visualProperty>
-      <visualProperty name="NODE_BORDER_PAINT" default="#1D2330"/>
+      <visualProperty name="NODE_BORDER_WIDTH" default="0.0"/>
       <visualProperty name="NODE_TRANSPARENCY" default="255"/>
       <visualProperty name="NODE_LABEL_POSITION" default="S,N,c,0.00,3.00"/>
     </node>
@@ -790,13 +701,9 @@ function verify(ctx) {
   // 5. filtered terms
   const fRows = readTSV(files.terms);
   ok("filtered_terms.tsv has one row per passing term", fRows.rows.length === sel.pass.length);
-  // 6. centrality & hubs
-  const hRows = readTSV(files.hubs);
-  const hubGenes = new Set(nRows.rows.filter(r => r.type === "gene" && r.is_hub === "true").map(r => r.gene_symbol));
-  ok("hub_genes.tsv lists exactly the genes flagged is_hub", hRows.rows.length === hubGenes.size && hRows.rows.every(r => hubGenes.has(r.gene)));
   const cnt = new Map(); sel.pass.forEach(t => t.genes.forEach(g => cnt.set(g, (cnt.get(g) || 0) + 1)));
-  const dcBad = nRows.rows.filter(r => r.type === "gene" && Number(r.degree_centrality) !== cnt.get(r.gene_symbol) / sel.pass.length);
-  ok("gene degree centrality = terms containing the gene / exported terms", !dcBad.length, dcBad.slice(0, 3).map(r => r.name).join(", "));
+  const dcBad = nRows.rows.filter(r => r.type === "gene" && (Number(r.degree) !== cnt.get(r.gene_symbol) || Number(r.degree_centrality) !== cnt.get(r.gene_symbol) / sel.pass.length));
+  ok("gene degree = exported terms containing the gene; degree centrality = degree / exported terms", !dcBad.length, dcBad.slice(0, 3).map(r => r.name).join(", "));
   return { ok: !fails.length, checks, fails };
 }
 function readTSV(s) {
@@ -882,13 +789,12 @@ function buildExport(state) {
     min_genes: opts.minGenes, top_n: opts.topN, gene_nodes: opts.geneMode,
     libraries: [...opts.libs].join("; "), input_files: state.inputs.map(i => `${i.name} (sha256 ${i.sha256})`).join("; "),
     n_terms: sel.pass.length, n_genes: net.nodes.filter(n => n.type === "gene").length, n_edges: net.edges.length,
-    gene_colour_metric: net.geneMetric, hub_rule: `top ${net.hubPct}% by ${net.geneMetric} (ties included, value > 0)`, n_hub_genes: net.hubList.length,
     created: state.now.toISOString() };
-  const files = { edges: edgesTSV(net), nodes: nodesTSV(net), cyjs: cyjs(net, state.positions, netAttrs), terms: filteredTermsTSV(sel.pass, unionHeader(terms)), hubs: hubsTSV(net) };
+  const files = { edges: edgesTSV(net), nodes: nodesTSV(net), cyjs: cyjs(net, state.positions, netAttrs), terms: filteredTermsTSV(sel.pass, unionHeader(terms)) };
   const v = verify({ terms, sel, opts, net, files });
   const base = (state.netName || "enrichr_network").replace(/[^\w.-]+/g, "_");
-  const names = { cyjs: `${base}.cyjs`, edges: `${base}_edges.tsv`, nodes: `${base}_nodes.tsv`, terms: `${base}_filtered_terms.tsv`, hubs: `${base}_hub_genes.tsv`, style: "enrichr_bipartite_style.xml" };
-  const out = { cyjs: files.cyjs, edges: files.edges, nodes: files.nodes, terms: files.terms, hubs: files.hubs, style: STYLE_XML };
+  const names = { cyjs: `${base}.cyjs`, edges: `${base}_edges.tsv`, nodes: `${base}_nodes.tsv`, terms: `${base}_filtered_terms.tsv`, style: "enrichr_bipartite_style.xml" };
+  const out = { cyjs: files.cyjs, edges: files.edges, nodes: files.nodes, terms: files.terms, style: STYLE_XML };
   const hashes = Object.fromEntries(Object.entries(out).map(([k, s]) => [k, sha256(s)]));
   const report = makeReport(state, sel, net, v, names, hashes, metricName);
   return { ok: v.ok, verification: v, sel, net, files: out, names, report, reportName: `${base}_REPORT.txt` };
@@ -898,6 +804,12 @@ function colourRange(pass) {
   if (!v.length) return "no Combined Score values";
   const lo = v.reduce((a, b) => Math.min(a, b)), hi = v.reduce((a, b) => Math.max(a, b));
   return `palest (#f6c9a8) = ${lo}, darkest (#b8361a) = ${hi}`;
+}
+function geneRange(pass) {
+  const c = new Map(); pass.forEach(t => t.genes.forEach(g => c.set(g, (c.get(g) || 0) + 1)));
+  let lo = Infinity, hi = 0; c.forEach(v => { lo = Math.min(lo, v); hi = Math.max(hi, v); });
+  if (!c.size) return "no genes";
+  return `palest (#b9d7f0) = ${lo}/${pass.length} = ${lo / pass.length}, darkest (#14548f) = ${hi}/${pass.length} = ${hi / pass.length}`;
 }
 function unionHeader(terms) { const s = []; terms.forEach(t => Object.keys(t.meta).forEach(k => { if (!s.includes(k)) s.push(k); })); return s; }
 function makeReport(state, sel, net, v, names, hashes, metricName) {
@@ -912,26 +824,16 @@ function makeReport(state, sel, net, v, names, hashes, metricName) {
     `  Sort order: ${metricName} ascending, then Combined Score descending, then library and term name`,
     `  Term colour: actual Combined Score, linear scale: ${colourRange(sel.pass)}. Terms without a Combined Score are grey.`,
     `  Term size: number of overlapping genes.`,
-    `  Gene colour: ${GENE_METRICS[net.geneMetric]}, linear on the actual value: palest (#b9d7f0) = ${net.geneRange[0]}, darkest (#14548f) = ${net.geneRange[1]}.`);
+    `  Gene colour: degree centrality, linear on the actual value: ${geneRange(sel.pass)}.`,
+    `  Degree is computed on the EXPORTED network, so it changes with the cutoff and filters:`,
+    `    gene: degree = exported terms containing the gene; degree_centrality = degree / number of exported terms`,
+    `    term: degree = genes in the term; degree_centrality = degree / number of unique exported genes`,
+    `  (bipartite normalisation: degree divided by the size of the opposite node set). In per-term-copy mode each gene copy carries its gene symbol's values.`);
   if (sel.tie) L.push(`  NOTE: ${sel.tie}`);
   const libs = new Set(sel.pass.map(t => t.lib));
   if (libs.size > 1 && opts.metric === "adjP") L.push(`  NOTE: Enrichr adjusts P-values within each library. With ${libs.size} libraries the FDR is controlled per library, not across the combined set.`);
   L.push(``, `RESULT`, `  Terms loaded: ${terms.length}`, `  Terms exported: ${sel.pass.length}`,
     `  Gene nodes: ${net.nodes.filter(n => n.type === "gene").length}`, `  Unique gene symbols: ${net.geneTerms.size}`, `  Edges: ${net.edges.length}`);
-  L.push(``, `CENTRALITY (computed on the exported network)`,
-    `  Graph: the exported term–gene network at gene-symbol level, unweighted and undirected: ${net.centrality.nNodes} nodes, ${net.centrality.nEdges} edges.`,
-    `  Because it is computed after filtering, every value changes when the cutoff, filters or libraries change.`,
-    `  degree: number of neighbours (gene: exported terms containing it; term: its genes).`,
-    `  degree_centrality: bipartite-normalised degree = degree / size of the opposite node set (gene: / ${sel.pass.length} exported terms; term: / ${net.geneTerms.size} unique genes).`,
-    `  betweenness: exact shortest-path betweenness (Brandes 2001) over all term and gene nodes, normalised as networkx does for undirected graphs: raw / ((n-1)(n-2)), n = ${net.centrality.nNodes}.`
-      + (net.centrality.btwSkipped ? ` NOT COMPUTED: ${net.centrality.btwSkipped}.` : ``),
-    `  In per-term-copy mode each gene copy carries its gene symbol's values.`,
-    `  Hub genes: top ${net.hubPct}% of ${net.geneTerms.size} genes by ${GENE_METRICS[net.geneMetric]} (k = ${net.hub.k}); every gene tied with the k-th value (${net.hub.threshold}) is included; genes with value 0 are never hubs.`,
-    `  ${net.hubList.length} hub gene(s), flagged is_hub = true and drawn with a dark border:`);
-  net.hubList.forEach(h => L.push(`    ${h.gene}\tterms=${h.n_terms}\tdegree_centrality=${h.degree_centrality}\tbetweenness=${h.betweenness === null ? "n/a" : h.betweenness}`));
-  net.notes.forEach(n => L.push(`  NOTE: ${n}`));
-  L.push(`  CAVEATS: these are hubs of an enrichment network (genes shared by many enriched terms), not protein-interaction hubs.`,
-    `  Redundant, overlapping terms (common in GO) inflate the degree and betweenness of the genes they share; consider a top-N limit or a single library.`);
   const byReason = {}; sel.reasons.forEach((r, k) => { (byReason[r] = byReason[r] || []).push(k); });
   L.push(``, `TERMS NOT EXPORTED (by reason)`);
   Object.entries(byReason).forEach(([r, ks]) => { L.push(`  ${r}: ${ks.length}`); if (r !== "above cutoff" && r !== "library not selected") ks.slice(0, 200).forEach(k => L.push(`    - ${k}`)); });
@@ -953,7 +855,7 @@ function makeReport(state, sel, net, v, names, hashes, metricName) {
   return L.join("\n");
 }
 
-const API = { VERSION, colourRange, centrality, hubRule, GENE_METRICS, parseEnrichr, parseTable, strictNum, mergeLoaded, select, metricOf, keyOf, metaColumns, buildNetwork,
+const API = { VERSION, colourRange, parseEnrichr, parseTable, strictNum, mergeLoaded, select, metricOf, keyOf, metaColumns, buildNetwork,
   edgesTSV, nodesTSV, cyjs, filteredTermsTSV, verify, sha256, crc32, zip, buildExport, STYLE_XML, readTSV, compareTerms };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.E2C = API;
 })(typeof window !== "undefined" ? window : globalThis);
@@ -1015,8 +917,7 @@ function opts(){
   const minG = parseInt($("minGenes").value, 10), topN = parseInt($("topN").value, 10);
   return { metric: $("metric").value, cutoff: state.cut, cutoffText: state.cutText,
     minGenes: Number.isInteger(minG) && minG >= 1 ? minG : 1, topN: Number.isInteger(topN) && topN > 0 ? topN : 0,
-    libs: new Set([...$("libFilter").selectedOptions].map(o => o.value)), excluded: state.excluded, geneMode: $("geneMode").value,
-    geneMetric: $("geneMetric").value, hubPct: (() => { const h = parseFloat($("hubPct").value); return h > 0 && h <= 100 ? h : 10; })() };
+    libs: new Set([...$("libFilter").selectedOptions].map(o => o.value)), excluded: state.excluded, geneMode: $("geneMode").value };
 }
 function setCutText(txt, fromSlider){
   const v = E.strictNum(txt);
@@ -1033,7 +934,7 @@ let layoutTimer = null, current = null;
 function update(){
   const o = opts();
   const sel = E.select(state.terms, o);
-  const net = sel.pass.length ? E.buildNetwork(sel.pass, state.terms, o) : { nodes: [], edges: [], geneTerms: new Map(), mcols: [], hubList: [], notes: [] };
+  const net = sel.pass.length ? E.buildNetwork(sel.pass, state.terms, o) : { nodes: [], edges: [], geneTerms: new Map(), mcols: [] };
   current = { o, sel, net };
   $("sTerms").textContent = sel.pass.length; $("sTotal").textContent = state.terms.length;
   $("sGenes").textContent = net.geneTerms.size; $("sEdges").textContent = net.edges.length;
@@ -1051,16 +952,12 @@ function update(){
   if (net.nodes.length > 3000) msgs.push(["warn", `Large network (${net.nodes.length} nodes). The preview is skipped above 3000 nodes; exports work, but run a layout in Cytoscape.`]);
   $("filterMsg").innerHTML = msgs.map(([l, m]) => `<div class="msg ${l}"><b class="lvl">${l === "error" ? "Error" : "Check"}:</b> ${esc(m)}</div>`).join("");
   const has = sel.pass.length > 0;
-  ["exAll","exCyjs","exEdges","exNodes","exTerms","exHubs","exReport"].forEach(id => $(id).disabled = !has);
+  ["exAll","exCyjs","exEdges","exNodes","exTerms","exReport"].forEach(id => $(id).disabled = !has);
   $("verify").innerHTML = has ? `<small>Exports are re-read and checked against the input before every download.</small>` : "";
   const csv = sel.pass.map(t => t.cs).filter(isFinite);
   $("csMin").textContent = csv.length ? fmtNum(Math.min(...csv)) : "–"; $("csMax").textContent = csv.length ? fmtNum(Math.max(...csv)) : "–";
-  $("gmName").textContent = net.geneMetric ? E.GENE_METRICS[net.geneMetric].toLowerCase() : "degree centrality";
-  $("dcMin").textContent = net.geneRange && isFinite(net.geneRange[0]) ? fmtNum(net.geneRange[0]) : "–"; $("dcMax").textContent = net.geneRange && isFinite(net.geneRange[1]) ? fmtNum(net.geneRange[1]) : "–";
-  (net.notes || []).forEach(n => msgs.push(["warn", n]));
-  if (net.centrality && net.centrality.btwSkipped && o.geneMetric !== "betweenness") msgs.push(["warn", "Betweenness was not computed: " + net.centrality.btwSkipped + "."]);
-  $("filterMsg").innerHTML = msgs.map(([l, m]) => `<div class="msg ${l}"><b class="lvl">${l === "error" ? "Error" : "Check"}:</b> ${esc(m)}</div>`).join("");
-  drawHubs(net);
+  const dcv = [...net.geneTerms.values()].map(v => v.length / sel.pass.length);
+  $("dcMin").textContent = dcv.length ? fmtNum(Math.min(...dcv)) : "–"; $("dcMax").textContent = dcv.length ? fmtNum(Math.max(...dcv)) : "–";
   drawCurve(); drawBars(sel.pass); drawTable(); drawPresets();
   clearTimeout(layoutTimer); layoutTimer = setTimeout(() => startLayout(net), 150);
 }
@@ -1088,13 +985,12 @@ function busy(fn){ $("verify").innerHTML = `<div class="msg"><b class="lvl">Buil
 $("exAll").onclick = () => busy(() => { const r = runExport(); if (!r) return;
   const base = r.reportName.replace(/_REPORT\.txt$/, "");
   const z = E.zip([{ name: r.names.cyjs, data: r.files.cyjs }, { name: r.names.style, data: r.files.style }, { name: r.names.edges, data: r.files.edges },
-    { name: r.names.nodes, data: r.files.nodes }, { name: r.names.terms, data: r.files.terms }, { name: r.names.hubs, data: r.files.hubs }, { name: r.reportName, data: r.report }]);
+    { name: r.names.nodes, data: r.files.nodes }, { name: r.names.terms, data: r.files.terms }, { name: r.reportName, data: r.report }]);
   download(base + ".zip", z, "application/zip"); });
 $("exCyjs").onclick = () => busy(() => { const r = runExport(); if (r) download(r.names.cyjs, r.files.cyjs, "application/json"); });
 $("exEdges").onclick = () => busy(() => { const r = runExport(); if (r) download(r.names.edges, r.files.edges, "text/tab-separated-values"); });
 $("exNodes").onclick = () => busy(() => { const r = runExport(); if (r) download(r.names.nodes, r.files.nodes, "text/tab-separated-values"); });
 $("exTerms").onclick = () => busy(() => { const r = runExport(); if (r) download(r.names.terms, r.files.terms, "text/tab-separated-values"); });
-$("exHubs").onclick = () => busy(() => { const r = runExport(); if (r) download(r.names.hubs, r.files.hubs, "text/tab-separated-values"); });
 $("exReport").onclick = () => busy(() => { const r = runExport(); if (r) download(r.reportName, r.report, "text/plain"); });
 $("exStyle").onclick = () => download("enrichr_bipartite_style.xml", E.STYLE_XML, "application/xml");
 
@@ -1146,22 +1042,6 @@ function drawBars(pass){
   svg.innerHTML = g;
 }
 
-/* ---------- centrality table ---------- */
-const hubSort = { k: null, asc: false };
-function drawHubs(net){
-  if (!net.centrality){ $("hubInfo").textContent = ""; $("hubBody").innerHTML = ""; return; }
-  const m = net.geneMetric, hubs = new Set(net.hubList.map(h => h.gene));
-  $("hubInfo").textContent = `${net.hubList.length} hub gene(s): top ${net.hubPct}% of ${net.geneTerms.size} genes by ${E.GENE_METRICS[m].toLowerCase()} (ties included; value 0 never counts). Betweenness: exact, normalised by (n−1)(n−2), n = ${net.centrality.nNodes}.`;
-  let rows = [...net.centrality.gene].map(([g, c]) => ({ gene: g, n_terms: net.geneTerms.get(g).length, degree_centrality: c.degree_centrality, betweenness: c.betweenness, hub: hubs.has(g) ? 1 : 0 }));
-  const k = hubSort.k || m, dir = hubSort.k ? (hubSort.asc ? 1 : -1) : -1;
-  rows.sort((a, b) => { const x = a[k], y = b[k]; if (typeof x === "string") return x.localeCompare(y) * dir; return ((x ?? -1) - (y ?? -1)) * dir || a.gene.localeCompare(b.gene); });
-  const shown = rows.slice(0, 300);
-  const f = v => v === null || v === undefined ? "n/a" : Number(v).toPrecision(4);
-  $("hubBody").innerHTML = shown.map(r => `<tr${r.hub ? ' style="font-weight:600"' : ""}><td>${esc(r.gene)}</td><td class="num">${r.n_terms}</td><td class="num">${f(r.degree_centrality)}</td><td class="num">${f(r.betweenness)}</td><td>${r.hub ? "hub" : ""}</td></tr>`).join("")
-    + (rows.length > 300 ? `<tr><td colspan="5" class="muted">Showing 300 of ${rows.length} genes; all are in the node table.</td></tr>` : "");
-}
-document.querySelectorAll("th[data-h]").forEach(th => th.onclick = () => { const k = th.dataset.h; if (hubSort.k === k) hubSort.asc = !hubSort.asc; else { hubSort.k = k; hubSort.asc = k === "gene"; } drawHubs(current.net); });
-
 /* ---------- table ---------- */
 function drawTable(){
   const q = $("search").value.trim().toLowerCase(), sel = current.sel;
@@ -1197,7 +1077,7 @@ function startLayout(net){
   const old = state.net ? new Map(state.net.nodes.map(n => [n.name, n])) : new Map();
   const N = net.nodes.map((n, i) => {
     const o = old.get(n.name), a = i * 2.39996, r = 20 * Math.sqrt(i + 1);
-    return { name: n.name, label: n.label, type: n.type, node_size: n.node_size, node_color: n.node_color, hub: !!n.is_hub, x: o ? o.x : r * Math.cos(a), y: o ? o.y : r * Math.sin(a), vx: 0, vy: 0, fixed: false };
+    return { name: n.name, label: n.label, type: n.type, node_size: n.node_size, node_color: n.node_color, x: o ? o.x : r * Math.cos(a), y: o ? o.y : r * Math.sin(a), vx: 0, vy: 0, fixed: false };
   });
   const idx = new Map(N.map((n,i) => [n.name, i]));
   const Ed = net.edges.map(e => [idx.get(e.source), idx.get(e.target)]);
@@ -1254,13 +1134,12 @@ function draw(){
   ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,r.width,r.height);
   const { nodes: N, edges: Ed } = state.net || { nodes: [], edges: [] };
   if (!N.length){ ctx.fillStyle = css("--muted"); ctx.font = "13px system-ui"; ctx.textAlign = "center"; ctx.fillText(state.terms.length ? "Nothing to preview" : "Network preview appears here", r.width/2, r.height/2); return; }
-  const showG = $("showGeneLabels").checked && view.k > 0.3, ink = css("--ink");
   ctx.save(); ctx.translate(view.x, view.y); ctx.scale(view.k, view.k);
   ctx.strokeStyle = css("--line"); ctx.lineWidth = 1 / view.k * 1.2; ctx.beginPath();
   for (const [s,t] of Ed){ ctx.moveTo(N[s].x, N[s].y); ctx.lineTo(N[t].x, N[t].y); } ctx.stroke();
-
+  const showG = $("showGeneLabels").checked && view.k > 0.3, ink = css("--ink");
   for (const n of N){ const s = n.node_size / 3.2; ctx.fillStyle = n.node_color;
-    if (n.type === "term") ctx.fillRect(n.x - s, n.y - s*0.7, 2*s, 1.4*s); else { ctx.beginPath(); ctx.arc(n.x, n.y, s, 0, 6.2832); ctx.fill(); if (n.hub){ ctx.lineWidth = 2.5 / Math.max(view.k, 0.5); ctx.strokeStyle = ink; ctx.stroke(); } } }
+    if (n.type === "term") ctx.fillRect(n.x - s, n.y - s*0.7, 2*s, 1.4*s); else { ctx.beginPath(); ctx.arc(n.x, n.y, s, 0, 6.2832); ctx.fill(); } }
   ctx.textAlign = "center"; ctx.fillStyle = ink;
   for (const n of N){
     if (n.type === "gene" && !showG) continue;
@@ -1299,7 +1178,7 @@ drop.addEventListener("drop", e => loadFiles([...e.dataTransfer.files]));
 $("cutSlider").oninput = e => { const v = 10 ** parseFloat(e.target.value); const txt = String(+v.toPrecision(2)); $("cut").value = txt; setCutText(txt, true); };
 $("cut").onchange = e => setCutText(e.target.value);
 $("cut").onkeydown = e => { if (e.key === "Enter") setCutText(e.target.value); };
-["metric","minGenes","topN","libFilter","geneMetric","hubPct"].forEach(id => $(id).onchange = update);
+["metric","minGenes","topN","libFilter"].forEach(id => $(id).onchange = update);
 $("geneMode").onchange = () => { state.net = null; update(); };
 $("search").oninput = drawTable; $("onlyPass").onchange = drawTable;
 $("showGeneLabels").onchange = draw;

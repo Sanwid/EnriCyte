@@ -13,8 +13,6 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   if (s.minGenes) { await p.fill('#minGenes', String(s.minGenes)); await p.dispatchEvent('#minGenes', 'change'); }
   if (s.topN) { await p.fill('#topN', String(s.topN)); await p.dispatchEvent('#topN', 'change'); }
   if (s.geneMode) await p.selectOption('#geneMode', s.geneMode);
-  if (s.geneMetric) await p.selectOption('#geneMetric', s.geneMetric);
-  if (s.hubPct) { await p.fill('#hubPct', String(s.hubPct)); await p.dispatchEvent('#hubPct', 'change'); }
   if (s.cut) { await p.fill('#cut', s.cut); await p.dispatchEvent('#cut', 'change'); }
   await p.waitForTimeout(300);
   const out = { loadMs, errs, load: await p.$eval('#loadMsg', e => e.innerText), filter: await p.$eval('#filterMsg', e => e.innerText),

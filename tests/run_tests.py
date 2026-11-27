@@ -10,7 +10,6 @@ no code with the tool.
 Run:  python3 run_tests.py            (needs node + playwright + chromium)
 """
 import csv, io, json, math, os, random, re, subprocess, sys, tempfile, zipfile, hashlib
-import networkx as nx
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORK = tempfile.mkdtemp(prefix="e2c_tests_")
@@ -146,54 +145,24 @@ def check_bundle(res, expected, case, merged_terms):
     else:
         exp_genes = {g for t in expected for g in t["genes"]}
         if {d["label"] for d in gene_nodes} != exp_genes or len(gene_nodes) != len(exp_genes): fails.append("shared mode: gene node set differs")
-    # degree centrality on the exported network, and gene colour increases with it
+    # degree and degree centrality on the exported network; gene colour darkens with degree centrality
     nT = len(expected); cnt = {}
     for t in expected:
         for g in t["genes"]: cnt[g] = cnt.get(g, 0) + 1
+    nG = len(cnt)
     lum = lambda h: sum(int(h[i:i + 2], 16) for i in (1, 3, 5))
     seen_dc = {}
     for d in gene_nodes:
-        dc = d.get("degree_centrality")
         if d["label"] not in cnt: fails.append(f"unexpected gene node {d['label'][:40]}"); break
-        if dc is None or abs(dc - cnt[d["label"]] / nT) > 1e-12: fails.append(f"gene {d['label']}: degree_centrality {dc} != {cnt[d['label']]}/{nT}"); break
-    cmetric = case.get("settings", {}).get("geneMetric", "degree_centrality")
-    for d in gene_nodes:
-        if d.get(cmetric) is not None: seen_dc.setdefault(round(d[cmetric], 12), set()).add(d["node_color"].lower())
-    if any(len(v) > 1 for v in seen_dc.values()): fails.append(f"genes with equal {cmetric} have different colours")
+        if d.get("degree") != cnt[d["label"]] or abs(d.get("degree_centrality", -1) - cnt[d["label"]] / nT) > 1e-12:
+            fails.append(f"gene {d['label']}: degree {d.get('degree')} / centrality {d.get('degree_centrality')} != {cnt[d['label']]} / {cnt[d['label']]}/{nT}"); break
+        seen_dc.setdefault(round(d["degree_centrality"], 12), set()).add(d["node_color"].lower())
+    if any(len(v) > 1 for v in seen_dc.values()): fails.append("genes with equal degree centrality have different colours")
     order = sorted(seen_dc)
-    if any(lum(next(iter(seen_dc[a]))) < lum(next(iter(seen_dc[b]))) for a, b in zip(order, order[1:])): fails.append(f"gene colour does not darken with {cmetric}")
-    nG = len({g for t in expected for g in t["genes"]})
+    if any(lum(next(iter(seen_dc[a]))) < lum(next(iter(seen_dc[b]))) for a, b in zip(order, order[1:])): fails.append("gene colour does not darken with degree centrality")
     for d in term_nodes:
         t = by.get((d["label"], d["library"]))
-        if t and abs(d.get("degree_centrality", -1) - len(t["genes"]) / nG) > 1e-12: fails.append(f"term {d['label']}: degree_centrality wrong"); break
-    # betweenness vs networkx (independent implementation), on the gene-symbol-level bipartite graph
-    G = nx.Graph()
-    for t in expected:
-        G.add_node(("T", t["lib"], t["term"]))
-        for g in t["genes"]: G.add_edge(("T", t["lib"], t["term"]), ("G", g))
-    n, m = G.number_of_nodes(), G.number_of_edges()
-    if n * m <= 3e8:
-        bc = nx.betweenness_centrality(G, normalized=True)
-        bad = []
-        for d in term_nodes:
-            if abs(d.get("betweenness", -1) - bc.get(("T", d["library"], d["label"]), -9)) > 1e-9: bad.append(d["label"])
-        for d in gene_nodes:
-            if abs(d.get("betweenness", -1) - bc.get(("G", d["label"]), -9)) > 1e-9: bad.append(d["label"])
-        if bad: fails.append(f"betweenness differs from networkx for {len(bad)} node(s), e.g. {bad[:3]}")
-        dcx = nx.bipartite.degree_centrality(G, [x for x in G if x[0] == "T"])
-        if any(abs(d["degree_centrality"] - dcx.get(("G", d["label"]), -9)) > 1e-12 for d in gene_nodes): fails.append("gene degree centrality differs from networkx bipartite.degree_centrality")
-        if any(abs(d["degree_centrality"] - dcx.get(("T", d["library"], d["label"]), -9)) > 1e-12 for d in term_nodes): fails.append("term degree centrality differs from networkx bipartite.degree_centrality")
-        # hub rule, recomputed independently
-        s_ = case.get("settings", {}); metric = s_.get("geneMetric", "degree_centrality"); pct = s_.get("hubPct", 10)
-        vals = {x[1]: (bc[x] if metric == "betweenness" else dcx[x]) for x in G if x[0] == "G"}
-        sv = sorted(vals.values(), reverse=True); k = max(1, math.ceil(pct / 100 * len(sv))); thr = sv[k - 1]
-        exp_hubs = {g for g, v in vals.items() if v >= thr - 1e-15 and v > 0}
-        got_hubs = {d["label"] for d in gene_nodes if d.get("is_hub") is True}
-        if got_hubs != exp_hubs: fails.append(f"hub genes differ: missing {sorted(exp_hubs - got_hubs)[:3]}, extra {sorted(got_hubs - exp_hubs)[:3]}")
-        hh, hrows = read_tsv(get("_hub_genes.tsv"))
-        if {r["gene"] for r in hrows} != exp_hubs: fails.append("hub_genes.tsv differs from expected hubs")
-        if any(not isinstance(d.get("is_hub"), bool) for d in gene_nodes): fails.append("is_hub is not boolean in cyjs")
-    elif any(d.get("betweenness") is not None for d in gene_nodes): fails.append("betweenness present although network exceeds the size limit")
+        if t and (d.get("degree") != len(t["genes"]) or abs(d.get("degree_centrality", -1) - len(t["genes"]) / nG) > 1e-12): fails.append(f"term {d['label']}: degree centrality wrong"); break
     # column type consistency in cyjs
     cols = {}
     for x in cy["elements"]["nodes"]:
@@ -241,8 +210,6 @@ f = write("basic_KEGG_table.txt", HDR, basic_rows()); case("basic tab file", [f]
 case("basic, P-value metric, cutoff 1e-4", [f], {"metric": "p", "cut": "1e-4"})
 case("basic, min 5 genes, top 10", [f], {"minGenes": 5, "topN": 10})
 case("basic, per-term gene copies", [f], {"geneMode": "copy", "cut": "0.25"})
-case("basic, hubs by betweenness, top 20%", [f], {"geneMetric": "betweenness", "hubPct": 20, "cut": "0.25"})
-case("basic, per-term copies + betweenness hubs", [f], {"geneMode": "copy", "geneMetric": "betweenness", "hubPct": 5})
 case("cutoff text invalid ('0,05') keeps previous cutoff", [f], {"cut": "0,05"}, expect="export", must_contain=["previous cutoff"])
 
 bnd = [row("Exactly 0.05", ["A1", "A2"], "0.001", "0.05"), row("Sci 5e-2", ["A3"], "0.001", "5e-2"),
