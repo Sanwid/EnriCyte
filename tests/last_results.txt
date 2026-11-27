@@ -1,0 +1,32 @@
+PASS  basic tab file
+PASS  basic, P-value metric, cutoff 1e-4
+PASS  basic, min 5 genes, top 10
+PASS  basic, per-term gene copies
+PASS  cutoff text invalid ('0,05') keeps previous cutoff
+PASS  FDR boundary is inclusive (<=)
+PASS  Windows line endings + BOM
+PASS  old Mac CR line endings
+PASS  UTF-16 (Excel Unicode Text)
+PASS  Windows-1252 encoded file
+PASS  gseapy CSV, quotes and commas in names, same term in 2 libraries
+PASS  European decimal commas are rejected, not misread
+PASS  NA / empty / out-of-range p-values never pass
+PASS  Excel-mangled gene names are flagged
+PASS  duplicate rows: identical removed, conflicting dropped
+PASS  Overlap mismatch and repeated genes are flagged
+PASS  term names identical to gene symbols stay separate nodes
+PASS  two libraries with identical term names
+PASS  same library loaded twice with different values
+PASS  top-N cut through a tie is reported
+PASS  mixed-case gene symbols are flagged, kept separate
+PASS  rows with missing fields are skipped and reported
+PASS  renamed column headers are recognised
+PASS  file without adjusted P
+PASS  missing Genes column is an error
+PASS  xlsx file is rejected
+PASS  empty file is rejected
+PASS  header-only file is rejected
+PASS  HTML error page is rejected
+PASS  duplicate column names are rejected
+PASS  large file: 6000 terms (GO-sized) (load 246 ms, export 11740 ms)
+31 passed, 0 failed, 31 cases

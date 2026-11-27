@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enrichr to Cytoscape</title>
+<style>
+:root{
+  --bg:#f6f7f9; --panel:#ffffff; --ink:#1d2330; --muted:#5f6b7a; --line:#dfe3e8;
+  --accent:#2f6fde; --term:#e0663a; --gene:#3a86c8; --ok:#1f8a4c; --warn:#a85a12; --err:#c0392b;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#14171c; --panel:#1d2128; --ink:#e7eaef; --muted:#9aa4b2; --line:#2f3540;
+    --accent:#6c9cf0; --term:#f08a5d; --gene:#62a8e5; --ok:#4cc483; --warn:#e3a05c; --err:#ef6b5b;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#14171c; --panel:#1d2128; --ink:#e7eaef; --muted:#9aa4b2; --line:#2f3540;
+  --accent:#6c9cf0; --term:#f08a5d; --gene:#62a8e5; --ok:#4cc483; --warn:#e3a05c; --err:#ef6b5b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:14px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{margin:0;font-size:18px}
+header p{margin:2px 0 0;color:var(--muted);font-size:13px}
+main{display:grid;grid-template-columns:340px 1fr;gap:16px;padding:16px 20px;max-width:1500px;margin:0 auto}
+@media (max-width:900px){main{grid-template-columns:1fr;padding:12px 16px}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:16px}
+.card h2{font-size:14px;margin:0 0 10px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+label{display:block;font-weight:600;margin:10px 0 4px}
+small,.muted{color:var(--muted)}
+input[type=number],input[type=text],select{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}
+input.invalid{border-color:var(--err);outline:1px solid var(--err)}
+input[type=range]{width:100%}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+button{font:inherit;padding:7px 10px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chips button{padding:4px 8px;font-size:12px}
+.chips button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+#drop{border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;cursor:pointer;color:var(--muted)}
+#drop.over{border-color:var(--accent);color:var(--accent)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media (max-width:600px){.stats{grid-template-columns:repeat(2,1fr)}}
+.stat{background:var(--bg);border-radius:8px;padding:10px}
+.stat b{display:block;font-size:22px}
+.stat span{font-size:12px;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:1100px){.grid2{grid-template-columns:1fr}}
+svg text{fill:var(--muted);font-size:11px}
+svg .axis{stroke:var(--line)}
+#tableWrap{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{position:sticky;top:0;background:var(--panel);cursor:pointer;white-space:nowrap}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.fail td{opacity:.45}
+.genes{color:var(--muted);max-width:380px;word-break:break-word}
+#net{width:100%;height:520px;border:1px solid var(--line);border-radius:8px;background:var(--bg);display:block;touch-action:none}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--muted);margin-top:6px;flex-wrap:wrap}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:middle;margin-right:4px}
+.sq{display:inline-block;width:10px;height:10px;vertical-align:middle;margin-right:4px}
+.msg{padding:8px 10px;border-radius:6px;background:var(--bg);margin-top:8px;font-size:13px;border-left:3px solid var(--line)}
+.msg.warn{border-left-color:var(--warn)} .msg.warn b.lvl{color:var(--warn)}
+.msg.error{border-left-color:var(--err)} .msg.error b.lvl{color:var(--err)}
+.msg.ok{border-left-color:var(--ok)} .msg.ok b.lvl{color:var(--ok)}
+.msg details{margin-top:4px} .msg details summary{font-weight:400;font-size:12px;color:var(--muted)}
+.msg ul{margin:4px 0 0;padding-left:18px;max-height:160px;overflow:auto;font-size:12px}
+.exports button{width:100%;margin-top:6px;text-align:left}
+details summary{cursor:pointer;font-weight:600}
+code{background:var(--bg);padding:1px 4px;border-radius:4px}
+.map{font-size:12px;margin-top:4px;color:var(--muted)}
+#verify ul{margin:6px 0 0;padding-left:18px;font-size:12.5px}
+#verify li.f{color:var(--err);font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <h1>Enrichr to Cytoscape <small id="ver"></small></h1>
+  <p>Load Enrichr result tables, pick an FDR cutoff, export a term–gene network ready for Cytoscape. Everything runs in your browser; no data leaves your computer.</p>
+</header>
+<main>
+<aside>
+  <div class="card">
+    <h2>1. Load</h2>
+    <div id="drop" tabindex="0">Drop Enrichr .txt / .tsv / .csv files here<br>or click to choose<br><small>Several files (e.g. KEGG + GO) are merged; each keeps its library name.</small></div>
+    <input type="file" id="file" multiple accept=".txt,.tsv,.csv,text/plain,text/tab-separated-values,text/csv" hidden>
+    <div id="loadMsg"></div>
+  </div>
+
+  <div class="card">
+    <h2>2. Filter</h2>
+    <label for="metric">Cutoff on</label>
+    <select id="metric">
+      <option value="adjP">Adjusted P-value (FDR, Benjamini–Hochberg)</option>
+      <option value="p">Raw P-value (no multiple-testing correction)</option>
+    </select>
+    <label for="cut">Keep terms with value ≤ <span id="cutLbl"></span> <small>(inclusive)</small></label>
+    <input type="range" id="cutSlider" min="-10" max="0" step="0.01" value="-1.30103" aria-label="Cutoff (log scale)">
+    <input type="text" inputmode="decimal" id="cut" value="0.05" aria-describedby="cutErr">
+    <small id="cutErr" style="color:var(--err)"></small>
+    <div class="chips" id="presets"></div>
+    <label for="minGenes">Minimum overlapping genes per term</label>
+    <input type="number" id="minGenes" min="1" step="1" value="1">
+    <label for="topN">Keep at most N top terms <small>(0 = no limit)</small></label>
+    <input type="number" id="topN" min="0" step="1" value="0">
+    <label for="libFilter">Libraries</label>
+    <select id="libFilter" multiple size="3"></select>
+    <small>Ctrl/Cmd-click to choose several.</small>
+  </div>
+
+  <div class="card">
+    <h2>3. Network options</h2>
+    <label for="geneMode">Gene nodes</label>
+    <select id="geneMode">
+      <option value="shared">Shared: one node per gene (keeps topology)</option>
+      <option value="copy">Per-term copies (each term gets its own gene nodes)</option>
+    </select>
+    <label for="netName">Network name</label>
+    <input type="text" id="netName" value="Enrichr network">
+  </div>
+
+  <div class="card exports">
+    <h2>4. Export</h2>
+    <div id="verify"></div>
+    <button class="primary" id="exAll" disabled>Download everything (.zip, verified)</button>
+    <details style="margin-top:8px"><summary>Single files</summary>
+      <button id="exCyjs" disabled>Network with layout (.cyjs)</button>
+      <button id="exStyle">Cytoscape style (.xml)</button>
+      <button id="exEdges" disabled>Edge table (.tsv)</button>
+      <button id="exNodes" disabled>Node table (.tsv)</button>
+      <button id="exTerms" disabled>Filtered Enrichr table (.tsv)</button>
+      <button id="exReport" disabled>Report (.txt)</button>
+    </details>
+    <details style="margin-top:10px"><summary>How to open in Cytoscape</summary>
+      <p><b>Fastest:</b> File → Import → Network from File → the <code>.cyjs</code>. Then File → Import → Styles from File → the <code>.xml</code>, and pick style <i>Enrichr bipartite</i> in the Style panel. The layout from the preview is kept.</p>
+      <p><b>Table route:</b> File → Import → Network from File → <code>_edges.tsv</code>; set <i>source</i> as Source Node, <i>target</i> as Target Node, <i>interaction</i> as Interaction Type. Then File → Import → Table from File → <code>_nodes.tsv</code>, key column <i>name</i>, import as Node Table Columns. Import the edge table into a <i>new network collection</i>, not the one holding the .cyjs network, or the two will share a node table. Apply the style and run a layout.</p>
+      <p><b>Column types:</b> Cytoscape reads every number in a .cyjs file as Double, so whole-number columns such as Rank arrive as decimals. The table route keeps them as Integer. The values are identical either way.</p>
+      <p>The <code>_REPORT.txt</code> records the input files (with checksums), the exact cutoff rule, every term left out and why, all input warnings, and the verification result. Keep it with your figures.</p>
+    </details>
+  </div>
+</aside>
+
+<section>
+  <div class="card">
+    <div class="stats">
+      <div class="stat"><b id="sTerms">0</b><span>terms pass / <i id="sTotal">0</i> loaded</span></div>
+      <div class="stat"><b id="sGenes">0</b><span>unique genes</span></div>
+      <div class="stat"><b id="sEdges">0</b><span>term–gene edges</span></div>
+      <div class="stat"><b id="sShared">0</b><span>genes in ≥2 terms</span></div>
+    </div>
+    <div id="filterMsg"></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Terms passing vs cutoff</h2>
+      <svg id="curve" viewBox="0 0 520 260" width="100%" role="img" aria-label="Number of terms passing at each cutoff"></svg>
+      <small>Each step is one term. The dashed line is your cutoff. Flat stretches mean small cutoff changes barely matter; steep stretches mean the term count is sensitive there.</small>
+    </div>
+    <div class="card">
+      <h2>Top passing terms</h2>
+      <svg id="bars" viewBox="0 0 520 260" width="100%" role="img" aria-label="Top passing terms"></svg>
+      <small>Bar length is −log10 of the cutoff value; the number is overlapping genes.</small>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Network preview</h2>
+    <div class="row" style="margin-bottom:8px;flex-wrap:wrap">
+      <button id="relayout" style="flex:0 0 auto">Re-run layout</button>
+      <label style="flex:0 0 auto;margin:0;font-weight:400"><input type="checkbox" id="showGeneLabels" checked> Gene labels</label>
+      <small id="netInfo" style="flex:1 1 200px"></small>
+    </div>
+    <canvas id="net"></canvas>
+    <div class="legend">
+      <span><span class="sq" style="background:var(--term)"></span>Term (size = genes, darker = higher Combined Score, log scale; grey = no score)</span>
+      <span><span class="dot" style="background:var(--gene)"></span>Gene (darker = shared by more terms)</span>
+      <span>Drag nodes, scroll to zoom, drag background to pan.</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Terms</h2>
+    <div class="row" style="margin-bottom:8px">
+      <input type="text" id="search" placeholder="Search terms or genes">
+      <label style="flex:0 0 auto;margin:0;font-weight:400"><input type="checkbox" id="onlyPass" checked> Passing only</label>
+    </div>
+    <div id="tableWrap"><table><thead><tr>
+      <th title="Uncheck to drop a term from the network">Use</th>
+      <th data-k="term">Term</th><th data-k="lib">Library</th>
+      <th data-k="adjP">Adj. P</th><th data-k="p">P</th>
+      <th data-k="n">Genes</th><th data-k="cs">Comb. score</th><th>Status</th><th>Gene list</th>
+    </tr></thead><tbody id="tbody"></tbody></table></div>
+    <small>Unchecked terms stay excluded from exports even if they pass the cutoff, and are listed in the report.</small>
+  </div>
+</section>
+</main>
+
+<script>
+/*__CORE__*/
+</script>
+<script>
+"use strict";
+const E = window.E2C;
+const $ = id => document.getElementById(id);
+const state = { terms: [], excluded: new Set(), sortK: "adjP", sortAsc: true, net: null, inputs: [], fileIssues: [], hasAdj: true, cutText: "0.05", cut: 0.05 };
+$("ver").textContent = "v" + E.VERSION;
+
+/* ---------- loading ---------- */
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
+function issueHTML(i){
+  const lvl = { error: "Error", warn: "Check", info: "Note" }[i.level];
+  return `<div class="msg ${i.level === "info" ? "" : i.level}"><b class="lvl">${lvl}:</b> ${esc(i.msg)}${i.items.length ? `<details><summary>Show ${i.items.length}</summary><ul>${i.items.slice(0, 500).map(x => `<li>${esc(x)}</li>`).join("")}${i.items.length > 500 ? `<li>… ${i.items.length - 500} more (all listed in the report)</li>` : ""}</ul></details>` : ""}</div>`;
+}
+async function loadFiles(files){
+  for (const f of files){
+    let entry = { file: f.name, issues: [] };
+    try {
+      if (f.size > 200 * 1024 * 1024) throw new Error("File is larger than 200 MB; this is unlikely to be an Enrichr table.");
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      const res = E.parseEnrichr(bytes, f.name);
+      entry.issues = res.issues;
+      if (res.ok){
+        const m = E.mergeLoaded(state.terms, res.rows, f.name);
+        entry.issues = entry.issues.concat(m.issues);
+        state.terms.push(...m.added);
+        if (!res.mapping.adjP){ state.hasAdj = false; }
+        state.inputs.push({ name: f.name, size: f.size, sha256: E.sha256(bytes), rows: res.rows.length });
+        entry.summary = `✓ ${f.name}: ${m.added.length} terms loaded`;
+        entry.mapping = res.mapping;
+      } else entry.summary = `✗ ${f.name} was not loaded`;
+    } catch (e){ entry.issues.push({ level: "error", code: "exception", msg: e.message, items: [] }); entry.summary = `✗ ${f.name} was not loaded`; }
+    state.fileIssues.push(entry);
+  }
+  if (!state.hasAdj && state.terms.some(t => !isFinite(t.adjP))) $("metric").value = "p";
+  renderLoad(); refreshLibs(); update();
+}
+function renderLoad(){
+  $("loadMsg").innerHTML = state.fileIssues.map(e => {
+    const bad = e.summary.startsWith("✗");
+    const map = e.mapping ? `<div class="map">Columns used: Term = <b>${esc(e.mapping.term)}</b>, Genes = <b>${esc(e.mapping.genes)}</b>, P = <b>${esc(e.mapping.p || "—")}</b>, Adjusted P = <b>${esc(e.mapping.adjP || "—")}</b>${e.mapping.lib ? `, Library = <b>${esc(e.mapping.lib)}</b>` : ""}</div>` : "";
+    return `<div class="msg ${bad ? "error" : "ok"}"><b class="lvl">${esc(e.summary)}</b>${map}</div>` + e.issues.map(issueHTML).join("");
+  }).join("") + (state.fileIssues.length ? `<button id="clearAll" style="margin-top:8px">Clear all</button>` : "");
+  if ($("clearAll")) $("clearAll").onclick = () => { state.terms = []; state.excluded.clear(); state.inputs = []; state.fileIssues = []; state.hasAdj = true; renderLoad(); refreshLibs(); update(); };
+}
+function refreshLibs(){
+  const libs = [...new Set(state.terms.map(t => t.lib))];
+  const sel = $("libFilter"); const prevAll = [...sel.options].map(o => o.value); const prevSel = new Set([...sel.selectedOptions].map(o => o.value));
+  sel.innerHTML = libs.map(l => `<option value="${esc(l)}" ${!prevAll.includes(l) || prevSel.has(l) ? "selected" : ""}>${esc(l)}</option>`).join("");
+  sel.size = Math.min(Math.max(libs.length, 2), 6);
+}
+
+/* ---------- options ---------- */
+function opts(){
+  const minG = parseInt($("minGenes").value, 10), topN = parseInt($("topN").value, 10);
+  return { metric: $("metric").value, cutoff: state.cut, cutoffText: state.cutText,
+    minGenes: Number.isInteger(minG) && minG >= 1 ? minG : 1, topN: Number.isInteger(topN) && topN > 0 ? topN : 0,
+    libs: new Set([...$("libFilter").selectedOptions].map(o => o.value)), excluded: state.excluded, geneMode: $("geneMode").value };
+}
+function setCutText(txt, fromSlider){
+  const v = E.strictNum(txt);
+  if (!(v > 0 && v <= 1)){ $("cut").classList.add("invalid"); $("cutErr").textContent = "Enter a number between 0 and 1, e.g. 0.05 or 1e-3 (use a dot as the decimal mark). The previous cutoff is still in use."; return; }
+  $("cut").classList.remove("invalid"); $("cutErr").textContent = "";
+  state.cutText = String(txt).trim(); state.cut = v;
+  if (!fromSlider){ $("cut").value = state.cutText; $("cutSlider").value = Math.max(-10, Math.log10(v)); }
+  $("cutLbl").textContent = state.cutText;
+  update();
+}
+
+/* ---------- main update ---------- */
+let layoutTimer = null, current = null;
+function update(){
+  const o = opts();
+  const sel = E.select(state.terms, o);
+  const net = sel.pass.length ? E.buildNetwork(sel.pass, state.terms, o) : { nodes: [], edges: [], geneTerms: new Map(), mcols: [] };
+  current = { o, sel, net };
+  $("sTerms").textContent = sel.pass.length; $("sTotal").textContent = state.terms.length;
+  $("sGenes").textContent = net.geneTerms.size; $("sEdges").textContent = net.edges.length;
+  $("sShared").textContent = [...net.geneTerms.values()].filter(v => v.length > 1).length;
+  const msgs = [];
+  if (sel.tie) msgs.push(["warn", sel.tie]);
+  const capped = [...sel.reasons.values()].filter(r => r.startsWith("outside top")).length;
+  if (capped) msgs.push(["warn", `${capped} more terms pass the cutoff but were dropped by the top-N limit.`]);
+  const invalid = [...sel.reasons.values()].filter(r => r === "cutoff value missing/invalid").length;
+  if (invalid) msgs.push(["warn", `${invalid} term(s) have no valid ${o.metric === "p" ? "P-value" : "adjusted P-value"} and cannot pass. See the load messages.`]);
+  if (state.terms.length && !sel.pass.length) msgs.push(["error", "No terms pass. Loosen the cutoff or check the library selection."]);
+  const libs = new Set(sel.pass.map(t => t.lib));
+  if (libs.size > 1 && o.metric === "adjP") msgs.push(["warn", "Terms come from several libraries. Enrichr adjusts P-values within each library, so the FDR is controlled per library, not across the merged set."]);
+  if (o.metric === "p") msgs.push(["warn", "You are filtering on the raw P-value, which is not corrected for testing many terms."]);
+  if (net.nodes.length > 3000) msgs.push(["warn", `Large network (${net.nodes.length} nodes). The preview is skipped above 3000 nodes; exports work, but run a layout in Cytoscape.`]);
+  $("filterMsg").innerHTML = msgs.map(([l, m]) => `<div class="msg ${l}"><b class="lvl">${l === "error" ? "Error" : "Check"}:</b> ${esc(m)}</div>`).join("");
+  const has = sel.pass.length > 0;
+  ["exAll","exCyjs","exEdges","exNodes","exTerms","exReport"].forEach(id => $(id).disabled = !has);
+  $("verify").innerHTML = has ? `<small>Exports are re-read and checked against the input before every download.</small>` : "";
+  drawCurve(); drawBars(sel.pass); drawTable(); drawPresets();
+  clearTimeout(layoutTimer); layoutTimer = setTimeout(() => startLayout(net), 150);
+}
+
+/* ---------- exports ---------- */
+function runExport(){
+  const positions = state.net && state.net.nodes.length ? new Map(state.net.nodes.map(n => [n.name, n])) : null;
+  // only use positions if they cover every node in the current network
+  const o = opts();
+  const res = E.buildExport({ terms: state.terms, opts: o, inputs: state.inputs, fileIssues: state.fileIssues, positions,
+    netName: $("netName").value.trim() || "Enrichr network", now: new Date() });
+  if (res.error){ $("verify").innerHTML = `<div class="msg error"><b class="lvl">Error:</b> ${esc(res.error)}</div>`; return null; }
+  if (positions && !res.net.nodes.every(n => positions.has(n.name))) res.files.cyjs = E.cyjs(res.net, null, JSON.parse(res.files.cyjs).data);
+  const v = res.verification;
+  $("verify").innerHTML = `<div class="msg ${v.ok ? "ok" : "error"}"><b class="lvl">${v.ok ? `Verified: ${v.checks.length} of ${v.checks.length} checks passed` : "Verification FAILED: download blocked"}</b>
+    <details ${v.ok ? "" : "open"}><summary>Details</summary><ul>${v.checks.map(c => `<li class="${v.fails.some(f => f.startsWith(c)) ? "f" : ""}">${esc(c)}</li>`).join("")}${v.fails.map(f => `<li class="f">${esc(f)}</li>`).join("")}</ul></details></div>`;
+  return v.ok ? res : null;
+}
+function download(name, data, type){
+  const blob = new Blob([data], { type: type || "text/plain" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+function busy(fn){ $("verify").innerHTML = `<div class="msg"><b class="lvl">Building and verifying exports…</b> Large networks can take several seconds.</div>`; setTimeout(fn, 30); }
+$("exAll").onclick = () => busy(() => { const r = runExport(); if (!r) return;
+  const base = r.reportName.replace(/_REPORT\.txt$/, "");
+  const z = E.zip([{ name: r.names.cyjs, data: r.files.cyjs }, { name: r.names.style, data: r.files.style }, { name: r.names.edges, data: r.files.edges },
+    { name: r.names.nodes, data: r.files.nodes }, { name: r.names.terms, data: r.files.terms }, { name: r.reportName, data: r.report }]);
+  download(base + ".zip", z, "application/zip"); });
+$("exCyjs").onclick = () => busy(() => { const r = runExport(); if (r) download(r.names.cyjs, r.files.cyjs, "application/json"); });
+$("exEdges").onclick = () => busy(() => { const r = runExport(); if (r) download(r.names.edges, r.files.edges, "text/tab-separated-values"); });
+$("exNodes").onclick = () => busy(() => { const r = runExport(); if (r) download(r.names.nodes, r.files.nodes, "text/tab-separated-values"); });
+$("exTerms").onclick = () => busy(() => { const r = runExport(); if (r) download(r.names.terms, r.files.terms, "text/tab-separated-values"); });
+$("exReport").onclick = () => busy(() => { const r = runExport(); if (r) download(r.reportName, r.report, "text/plain"); });
+$("exStyle").onclick = () => download("enrichr_bipartite_style.xml", E.STYLE_XML, "application/xml");
+
+/* ---------- presets & charts ---------- */
+function fmtP(v){ if (!isFinite(v)) return "—"; if (v === 0) return "0"; return v < 0.001 ? v.toExponential(2) : String(+v.toPrecision(3)); }
+function eligible(o){ return state.terms.filter(t => o.libs.has(t.lib) && t.n >= o.minGenes && !state.excluded.has(E.keyOf(t))); }
+function drawPresets(){
+  const o = opts(), el = eligible(o);
+  $("presets").innerHTML = ["0.001","0.01","0.05","0.1","0.25"].map(p => {
+    const n = el.filter(t => E.metricOf(t, o.metric) <= +p).length;
+    return `<button data-p="${p}" class="${state.cut === +p ? "on" : ""}">≤ ${p} (${n})</button>`;
+  }).join("");
+  $("presets").querySelectorAll("button").forEach(b => b.onclick = () => setCutText(b.dataset.p));
+}
+function drawCurve(){
+  const svg = $("curve"); const W = 520, H = 260, L = 44, R = 12, T = 12, B = 34;
+  const o = opts();
+  const vals = eligible(o).map(t => E.metricOf(t, o.metric)).filter(isFinite).sort((a,b) => a-b);
+  if (!vals.length){ svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle">Load a file to see the curve</text>`; return; }
+  const lo = Math.max(-12, Math.floor(Math.log10(Math.max(vals[0], 1e-300)))), hi = 0;
+  const x = v => L + (Math.min(hi, Math.max(lo, Math.log10(Math.max(v,1e-300)))) - lo) / (hi - lo || 1) * (W - L - R);
+  const y = n => H - B - n / vals.length * (H - T - B);
+  let d = `M${x(10**lo)},${y(0)}`; vals.forEach((v,i) => { d += `H${x(v)}V${y(i+1)}`; }); d += `H${x(1)}`;
+  let g = `<line class="axis" x1="${L}" y1="${H-B}" x2="${W-R}" y2="${H-B}"/><line class="axis" x1="${L}" y1="${T}" x2="${L}" y2="${H-B}"/>`;
+  const step = Math.max(1, Math.ceil((hi - lo) / 8));
+  for (let e = lo; e <= hi; e += step) g += `<text x="${x(10**e)}" y="${H-B+14}" text-anchor="middle">1e${e}</text><line class="axis" x1="${x(10**e)}" y1="${H-B}" x2="${x(10**e)}" y2="${H-B+3}"/>`;
+  [0, .5, 1].forEach(f => { const n = Math.round(vals.length * f); g += `<text x="${L-6}" y="${y(n)+4}" text-anchor="end">${n}</text>`; });
+  g += `<text x="${(W+L)/2}" y="${H-4}" text-anchor="middle">${o.metric === "adjP" ? "Adjusted P-value" : "P-value"} cutoff (log scale)</text>`;
+  g += `<path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
+  const nPass = vals.filter(v => v <= state.cut).length, cx = x(state.cut);
+  g += `<line x1="${cx}" y1="${T}" x2="${cx}" y2="${H-B}" stroke="var(--term)" stroke-dasharray="4 3" stroke-width="1.5"/>`;
+  g += `<text x="${cx + (cx > W - 140 ? -6 : 6)}" y="${T+12}" text-anchor="${cx > W - 140 ? "end" : "start"}" style="fill:var(--ink);font-weight:600">${nPass} terms ≤ ${esc(state.cutText)}</text>`;
+  svg.innerHTML = g;
+}
+function drawBars(pass){
+  const svg = $("bars"); const W = 520, top = pass.slice(0, 15), m = $("metric").value;
+  if (!top.length){ svg.setAttribute("viewBox", `0 0 ${W} 120`); svg.innerHTML = `<text x="${W/2}" y="60" text-anchor="middle">No passing terms</text>`; return; }
+  const rowH = 17, H = 20 + top.length * rowH; svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const v = top.map(t => -Math.log10(Math.max(E.metricOf(t, m),1e-300))); const mx = Math.max(...v);
+  const L = 230, R = 40; let g = "";
+  top.forEach((t,i) => {
+    const w = mx > 0 ? v[i] / mx * (W - L - R) : 0, yy = 8 + i * rowH;
+    const name = t.term.length > 38 ? t.term.slice(0, 36) + "…" : t.term;
+    g += `<text x="${L-6}" y="${yy+11}" text-anchor="end"><title>${esc(t.term)}</title>${esc(name)}</text>`;
+    g += `<rect x="${L}" y="${yy+2}" width="${Math.max(1,w)}" height="${rowH-5}" rx="2" fill="var(--term)"><title>${esc(t.term)}: ${fmtP(E.metricOf(t, m))}</title></rect>`;
+    g += `<text x="${L+w+4}" y="${yy+11}">${t.n}</text>`;
+  });
+  svg.innerHTML = g;
+}
+
+/* ---------- table ---------- */
+function drawTable(){
+  const q = $("search").value.trim().toLowerCase(), sel = current.sel;
+  const passKeys = new Set(sel.pass.map(E.keyOf));
+  let rows = state.terms;
+  if ($("onlyPass").checked) rows = rows.filter(t => passKeys.has(E.keyOf(t)) || state.excluded.has(E.keyOf(t)));
+  if (q) rows = rows.filter(t => t.term.toLowerCase().includes(q) || t.genes.some(g => g.toLowerCase().includes(q)));
+  const k = state.sortK, dir = state.sortAsc ? 1 : -1;
+  const val = (t) => { const v = t[k]; return typeof v === "number" && !isFinite(v) ? Infinity : v; };
+  rows = [...rows].sort((a,b) => { const x = val(a), y = val(b); return (typeof x === "string" ? x.localeCompare(y) : (x - y)) * dir; });
+  const shown = rows.slice(0, 500);
+  $("tbody").innerHTML = shown.map(t => { const key = E.keyOf(t), ps = passKeys.has(key);
+    return `<tr class="${ps ? "" : "fail"}">
+    <td><input type="checkbox" data-key="${esc(key)}" ${state.excluded.has(key) ? "" : "checked"} aria-label="Use ${esc(t.term)}"></td>
+    <td>${esc(t.term)}</td><td>${esc(t.lib)}</td>
+    <td class="num">${fmtP(t.adjP)}</td><td class="num">${fmtP(t.p)}</td>
+    <td class="num">${t.n}</td><td class="num">${isFinite(t.cs) ? t.cs.toFixed(1) : ""}</td>
+    <td>${ps ? "exported" : esc(sel.reasons.get(key) || "")}</td>
+    <td class="genes">${esc(t.genes.join(", "))}</td></tr>`; }).join("") +
+    (rows.length > 500 ? `<tr><td colspan="9" class="muted">Showing 500 of ${rows.length}. Use search to narrow.</td></tr>` : "");
+  $("tbody").querySelectorAll("input[type=checkbox]").forEach(cb => cb.onchange = () => {
+    if (cb.checked) state.excluded.delete(cb.dataset.key); else state.excluded.add(cb.dataset.key);
+    update();
+  });
+}
+
+/* ---------- force layout + canvas preview ---------- */
+const cv = $("net"), ctx = cv.getContext("2d");
+let view = { x: 0, y: 0, k: 1 }, sim = null, rafId = null, userView = false, dragging = null, panning = null;
+function startLayout(net){
+  cancelAnimationFrame(rafId);
+  if (net.nodes.length > 3000){ state.net = null; $("netInfo").textContent = `${net.nodes.length} nodes: preview skipped`; draw(); return; }
+  const old = state.net ? new Map(state.net.nodes.map(n => [n.name, n])) : new Map();
+  const N = net.nodes.map((n, i) => {
+    const o = old.get(n.name), a = i * 2.39996, r = 20 * Math.sqrt(i + 1);
+    return { name: n.name, label: n.label, type: n.type, node_size: n.node_size, node_color: n.node_color, x: o ? o.x : r * Math.cos(a), y: o ? o.y : r * Math.sin(a), vx: 0, vy: 0, fixed: false };
+  });
+  const idx = new Map(N.map((n,i) => [n.name, i]));
+  const Ed = net.edges.map(e => [idx.get(e.source), idx.get(e.target)]);
+  state.net = { nodes: N, edges: Ed };
+  sim = { alpha: 1, iter: 0 }; userView = false;
+  $("netInfo").textContent = `${N.length} nodes, ${Ed.length} edges`;
+  fitView(); tick();
+}
+function stepSim(){
+  const { nodes: N, edges: Ed } = state.net, n = N.length; if (!n) return;
+  const rep = 4000 * sim.alpha + 300, spring = 0.03, len = 70;
+  if (n <= 1200){
+    for (let i = 0; i < n; i++){ const a = N[i];
+      for (let j = i + 1; j < n; j++){ const b = N[j];
+        let dx = a.x - b.x, dy = a.y - b.y; const d2 = dx*dx + dy*dy + 0.01;
+        if (d2 > 640000) continue;
+        const f = rep / d2; dx *= f; dy *= f; a.vx += dx; a.vy += dy; b.vx -= dx; b.vy -= dy; } }
+  } else {
+    const cell = 120, grid = new Map();
+    N.forEach((a,i) => { const k = Math.floor(a.x/cell) + "," + Math.floor(a.y/cell); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); });
+    N.forEach((a,i) => { const gx = Math.floor(a.x/cell), gy = Math.floor(a.y/cell);
+      for (let ox=-1; ox<=1; ox++) for (let oy=-1; oy<=1; oy++){ const Lc = grid.get((gx+ox)+","+(gy+oy)); if (!Lc) continue;
+        for (const j of Lc){ if (j <= i) continue; const b = N[j]; let dx=a.x-b.x, dy=a.y-b.y; const d2=dx*dx+dy*dy+0.01, f=rep/d2; dx*=f; dy*=f; a.vx+=dx; a.vy+=dy; b.vx-=dx; b.vy-=dy; } } });
+  }
+  for (const [s, t] of Ed){ const a = N[s], b = N[t];
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx*dx + dy*dy) + 0.01, f = spring * (d - len) / d;
+    a.vx += dx*f; a.vy += dy*f; b.vx -= dx*f; b.vy -= dy*f; }
+  for (const a of N){ a.vx -= a.x * 0.002; a.vy -= a.y * 0.002;
+    if (a.fixed){ a.vx = a.vy = 0; continue; }
+    const v = Math.hypot(a.vx, a.vy), cap = 30 * sim.alpha + 1; if (v > cap){ a.vx *= cap/v; a.vy *= cap/v; }
+    a.x += a.vx; a.y += a.vy; a.vx *= 0.5; a.vy *= 0.5; }
+  sim.alpha = Math.max(0.02, sim.alpha * 0.985); sim.iter++;
+}
+function tick(){
+  if (!state.net) return;
+  const n = state.net.nodes.length, per = n > 800 ? 1 : n > 300 ? 2 : 4;
+  for (let i = 0; i < per; i++) stepSim();
+  if (sim.iter % 10 === 0 && !userView) fitView();
+  draw();
+  if (sim.iter < 400 || dragging) rafId = requestAnimationFrame(tick);
+}
+function fitView(){
+  const N = state.net ? state.net.nodes : []; if (!N.length) return;
+  const r = cv.getBoundingClientRect();
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  N.forEach(n => { x0 = Math.min(x0, n.x); x1 = Math.max(x1, n.x); y0 = Math.min(y0, n.y); y1 = Math.max(y1, n.y); });
+  const k = Math.min(r.width / (x1 - x0 + 120), r.height / (y1 - y0 + 120), 2.5);
+  view = { k, x: r.width/2 - k*(x0+x1)/2, y: r.height/2 - k*(y0+y1)/2 };
+}
+function css(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+function draw(){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  if (cv.width !== Math.round(r.width*dpr) || cv.height !== Math.round(r.height*dpr)){ cv.width = Math.round(r.width*dpr); cv.height = Math.round(r.height*dpr); }
+  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,r.width,r.height);
+  const { nodes: N, edges: Ed } = state.net || { nodes: [], edges: [] };
+  if (!N.length){ ctx.fillStyle = css("--muted"); ctx.font = "13px system-ui"; ctx.textAlign = "center"; ctx.fillText(state.terms.length ? "Nothing to preview" : "Network preview appears here", r.width/2, r.height/2); return; }
+  ctx.save(); ctx.translate(view.x, view.y); ctx.scale(view.k, view.k);
+  ctx.strokeStyle = css("--line"); ctx.lineWidth = 1 / view.k * 1.2; ctx.beginPath();
+  for (const [s,t] of Ed){ ctx.moveTo(N[s].x, N[s].y); ctx.lineTo(N[t].x, N[t].y); } ctx.stroke();
+  const showG = $("showGeneLabels").checked && view.k > 0.3, ink = css("--ink");
+  for (const n of N){ const s = n.node_size / 3.2; ctx.fillStyle = n.node_color;
+    if (n.type === "term") ctx.fillRect(n.x - s, n.y - s*0.7, 2*s, 1.4*s); else { ctx.beginPath(); ctx.arc(n.x, n.y, s, 0, 6.2832); ctx.fill(); } }
+  ctx.textAlign = "center"; ctx.fillStyle = ink;
+  for (const n of N){
+    if (n.type === "gene" && !showG) continue;
+    const fs = (n.type === "term" ? 12 : 9) / Math.max(view.k, 0.6);
+    ctx.font = `${n.type === "term" ? "600 " : ""}${fs}px system-ui`;
+    const lab = n.type === "term" && n.label.length > 34 ? n.label.slice(0, 32) + "…" : n.label;
+    ctx.fillText(lab, n.x, n.y - n.node_size/3.2 - 3/view.k);
+  }
+  ctx.restore();
+}
+function toWorld(ev){ const r = cv.getBoundingClientRect(); return { x: (ev.clientX - r.left - view.x)/view.k, y: (ev.clientY - r.top - view.y)/view.k }; }
+cv.addEventListener("pointerdown", ev => {
+  if (!state.net) return; const p = toWorld(ev); let best = null, bd = Infinity;
+  for (const n of state.net.nodes){ const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd){ bd = d; best = n; } }
+  cv.setPointerCapture(ev.pointerId);
+  if (best && bd < best.node_size/3.2 + 6/view.k){ dragging = best; best.fixed = true; sim.iter = Math.min(sim.iter, 330); cancelAnimationFrame(rafId); tick(); }
+  else panning = { x: ev.clientX - view.x, y: ev.clientY - view.y };
+});
+cv.addEventListener("pointermove", ev => {
+  if (dragging){ const p = toWorld(ev); dragging.x = p.x; dragging.y = p.y; draw(); }
+  else if (panning){ userView = true; view.x = ev.clientX - panning.x; view.y = ev.clientY - panning.y; draw(); }
+});
+cv.addEventListener("pointerup", () => { if (dragging) dragging.fixed = false; dragging = null; panning = null; });
+cv.addEventListener("wheel", ev => { ev.preventDefault(); userView = true; const r = cv.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
+  const f = Math.exp(-ev.deltaY * 0.0015); view.x = mx - (mx - view.x)*f; view.y = my - (my - view.y)*f; view.k *= f; draw(); }, { passive: false });
+window.addEventListener("resize", () => draw());
+
+/* ---------- wiring ---------- */
+const drop = $("drop");
+drop.onclick = () => $("file").click();
+drop.onkeydown = e => { if (e.key === "Enter" || e.key === " ") $("file").click(); };
+$("file").onchange = e => { loadFiles([...e.target.files]); e.target.value = ""; };
+["dragenter","dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => loadFiles([...e.dataTransfer.files]));
+$("cutSlider").oninput = e => { const v = 10 ** parseFloat(e.target.value); const txt = String(+v.toPrecision(2)); $("cut").value = txt; setCutText(txt, true); };
+$("cut").onchange = e => setCutText(e.target.value);
+$("cut").onkeydown = e => { if (e.key === "Enter") setCutText(e.target.value); };
+["metric","minGenes","topN","libFilter"].forEach(id => $(id).onchange = update);
+$("geneMode").onchange = () => { state.net = null; update(); };
+$("search").oninput = drawTable; $("onlyPass").onchange = drawTable;
+$("showGeneLabels").onchange = draw;
+$("relayout").onclick = () => { state.net = null; startLayout(current.net); };
+document.querySelectorAll("th[data-k]").forEach(th => th.onclick = () => {
+  const k = th.dataset.k; if (state.sortK === k) state.sortAsc = !state.sortAsc; else { state.sortK = k; state.sortAsc = k !== "cs" && k !== "n"; } drawTable(); });
+$("cutLbl").textContent = state.cutText;
+update();
+</script>
+</body>
+</html>

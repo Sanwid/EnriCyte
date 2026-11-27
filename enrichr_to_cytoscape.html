@@ -1,0 +1,1166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enrichr to Cytoscape</title>
+<style>
+:root{
+  --bg:#f6f7f9; --panel:#ffffff; --ink:#1d2330; --muted:#5f6b7a; --line:#dfe3e8;
+  --accent:#2f6fde; --term:#e0663a; --gene:#3a86c8; --ok:#1f8a4c; --warn:#a85a12; --err:#c0392b;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#14171c; --panel:#1d2128; --ink:#e7eaef; --muted:#9aa4b2; --line:#2f3540;
+    --accent:#6c9cf0; --term:#f08a5d; --gene:#62a8e5; --ok:#4cc483; --warn:#e3a05c; --err:#ef6b5b;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#14171c; --panel:#1d2128; --ink:#e7eaef; --muted:#9aa4b2; --line:#2f3540;
+  --accent:#6c9cf0; --term:#f08a5d; --gene:#62a8e5; --ok:#4cc483; --warn:#e3a05c; --err:#ef6b5b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:14px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{margin:0;font-size:18px}
+header p{margin:2px 0 0;color:var(--muted);font-size:13px}
+main{display:grid;grid-template-columns:340px 1fr;gap:16px;padding:16px 20px;max-width:1500px;margin:0 auto}
+@media (max-width:900px){main{grid-template-columns:1fr;padding:12px 16px}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:16px}
+.card h2{font-size:14px;margin:0 0 10px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+label{display:block;font-weight:600;margin:10px 0 4px}
+small,.muted{color:var(--muted)}
+input[type=number],input[type=text],select{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}
+input.invalid{border-color:var(--err);outline:1px solid var(--err)}
+input[type=range]{width:100%}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+button{font:inherit;padding:7px 10px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chips button{padding:4px 8px;font-size:12px}
+.chips button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+#drop{border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;cursor:pointer;color:var(--muted)}
+#drop.over{border-color:var(--accent);color:var(--accent)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media (max-width:600px){.stats{grid-template-columns:repeat(2,1fr)}}
+.stat{background:var(--bg);border-radius:8px;padding:10px}
+.stat b{display:block;font-size:22px}
+.stat span{font-size:12px;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:1100px){.grid2{grid-template-columns:1fr}}
+svg text{fill:var(--muted);font-size:11px}
+svg .axis{stroke:var(--line)}
+#tableWrap{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{position:sticky;top:0;background:var(--panel);cursor:pointer;white-space:nowrap}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.fail td{opacity:.45}
+.genes{color:var(--muted);max-width:380px;word-break:break-word}
+#net{width:100%;height:520px;border:1px solid var(--line);border-radius:8px;background:var(--bg);display:block;touch-action:none}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--muted);margin-top:6px;flex-wrap:wrap}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:middle;margin-right:4px}
+.sq{display:inline-block;width:10px;height:10px;vertical-align:middle;margin-right:4px}
+.msg{padding:8px 10px;border-radius:6px;background:var(--bg);margin-top:8px;font-size:13px;border-left:3px solid var(--line)}
+.msg.warn{border-left-color:var(--warn)} .msg.warn b.lvl{color:var(--warn)}
+.msg.error{border-left-color:var(--err)} .msg.error b.lvl{color:var(--err)}
+.msg.ok{border-left-color:var(--ok)} .msg.ok b.lvl{color:var(--ok)}
+.msg details{margin-top:4px} .msg details summary{font-weight:400;font-size:12px;color:var(--muted)}
+.msg ul{margin:4px 0 0;padding-left:18px;max-height:160px;overflow:auto;font-size:12px}
+.exports button{width:100%;margin-top:6px;text-align:left}
+details summary{cursor:pointer;font-weight:600}
+code{background:var(--bg);padding:1px 4px;border-radius:4px}
+.map{font-size:12px;margin-top:4px;color:var(--muted)}
+#verify ul{margin:6px 0 0;padding-left:18px;font-size:12.5px}
+#verify li.f{color:var(--err);font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <h1>Enrichr to Cytoscape <small id="ver"></small></h1>
+  <p>Load Enrichr result tables, pick an FDR cutoff, export a term–gene network ready for Cytoscape. Everything runs in your browser; no data leaves your computer.</p>
+</header>
+<main>
+<aside>
+  <div class="card">
+    <h2>1. Load</h2>
+    <div id="drop" tabindex="0">Drop Enrichr .txt / .tsv / .csv files here<br>or click to choose<br><small>Several files (e.g. KEGG + GO) are merged; each keeps its library name.</small></div>
+    <input type="file" id="file" multiple accept=".txt,.tsv,.csv,text/plain,text/tab-separated-values,text/csv" hidden>
+    <div id="loadMsg"></div>
+  </div>
+
+  <div class="card">
+    <h2>2. Filter</h2>
+    <label for="metric">Cutoff on</label>
+    <select id="metric">
+      <option value="adjP">Adjusted P-value (FDR, Benjamini–Hochberg)</option>
+      <option value="p">Raw P-value (no multiple-testing correction)</option>
+    </select>
+    <label for="cut">Keep terms with value ≤ <span id="cutLbl"></span> <small>(inclusive)</small></label>
+    <input type="range" id="cutSlider" min="-10" max="0" step="0.01" value="-1.30103" aria-label="Cutoff (log scale)">
+    <input type="text" inputmode="decimal" id="cut" value="0.05" aria-describedby="cutErr">
+    <small id="cutErr" style="color:var(--err)"></small>
+    <div class="chips" id="presets"></div>
+    <label for="minGenes">Minimum overlapping genes per term</label>
+    <input type="number" id="minGenes" min="1" step="1" value="1">
+    <label for="topN">Keep at most N top terms <small>(0 = no limit)</small></label>
+    <input type="number" id="topN" min="0" step="1" value="0">
+    <label for="libFilter">Libraries</label>
+    <select id="libFilter" multiple size="3"></select>
+    <small>Ctrl/Cmd-click to choose several.</small>
+  </div>
+
+  <div class="card">
+    <h2>3. Network options</h2>
+    <label for="geneMode">Gene nodes</label>
+    <select id="geneMode">
+      <option value="shared">Shared: one node per gene (keeps topology)</option>
+      <option value="copy">Per-term copies (each term gets its own gene nodes)</option>
+    </select>
+    <label for="netName">Network name</label>
+    <input type="text" id="netName" value="Enrichr network">
+  </div>
+
+  <div class="card exports">
+    <h2>4. Export</h2>
+    <div id="verify"></div>
+    <button class="primary" id="exAll" disabled>Download everything (.zip, verified)</button>
+    <details style="margin-top:8px"><summary>Single files</summary>
+      <button id="exCyjs" disabled>Network with layout (.cyjs)</button>
+      <button id="exStyle">Cytoscape style (.xml)</button>
+      <button id="exEdges" disabled>Edge table (.tsv)</button>
+      <button id="exNodes" disabled>Node table (.tsv)</button>
+      <button id="exTerms" disabled>Filtered Enrichr table (.tsv)</button>
+      <button id="exReport" disabled>Report (.txt)</button>
+    </details>
+    <details style="margin-top:10px"><summary>How to open in Cytoscape</summary>
+      <p><b>Fastest:</b> File → Import → Network from File → the <code>.cyjs</code>. Then File → Import → Styles from File → the <code>.xml</code>, and pick style <i>Enrichr bipartite</i> in the Style panel. The layout from the preview is kept.</p>
+      <p><b>Table route:</b> File → Import → Network from File → <code>_edges.tsv</code>; set <i>source</i> as Source Node, <i>target</i> as Target Node, <i>interaction</i> as Interaction Type. Then File → Import → Table from File → <code>_nodes.tsv</code>, key column <i>name</i>, import as Node Table Columns. Import the edge table into a <i>new network collection</i>, not the one holding the .cyjs network, or the two will share a node table. Apply the style and run a layout.</p>
+      <p><b>Column types:</b> Cytoscape reads every number in a .cyjs file as Double, so whole-number columns such as Rank arrive as decimals. The table route keeps them as Integer. The values are identical either way.</p>
+      <p>The <code>_REPORT.txt</code> records the input files (with checksums), the exact cutoff rule, every term left out and why, all input warnings, and the verification result. Keep it with your figures.</p>
+    </details>
+  </div>
+</aside>
+
+<section>
+  <div class="card">
+    <div class="stats">
+      <div class="stat"><b id="sTerms">0</b><span>terms pass / <i id="sTotal">0</i> loaded</span></div>
+      <div class="stat"><b id="sGenes">0</b><span>unique genes</span></div>
+      <div class="stat"><b id="sEdges">0</b><span>term–gene edges</span></div>
+      <div class="stat"><b id="sShared">0</b><span>genes in ≥2 terms</span></div>
+    </div>
+    <div id="filterMsg"></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Terms passing vs cutoff</h2>
+      <svg id="curve" viewBox="0 0 520 260" width="100%" role="img" aria-label="Number of terms passing at each cutoff"></svg>
+      <small>Each step is one term. The dashed line is your cutoff. Flat stretches mean small cutoff changes barely matter; steep stretches mean the term count is sensitive there.</small>
+    </div>
+    <div class="card">
+      <h2>Top passing terms</h2>
+      <svg id="bars" viewBox="0 0 520 260" width="100%" role="img" aria-label="Top passing terms"></svg>
+      <small>Bar length is −log10 of the cutoff value; the number is overlapping genes.</small>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Network preview</h2>
+    <div class="row" style="margin-bottom:8px;flex-wrap:wrap">
+      <button id="relayout" style="flex:0 0 auto">Re-run layout</button>
+      <label style="flex:0 0 auto;margin:0;font-weight:400"><input type="checkbox" id="showGeneLabels" checked> Gene labels</label>
+      <small id="netInfo" style="flex:1 1 200px"></small>
+    </div>
+    <canvas id="net"></canvas>
+    <div class="legend">
+      <span><span class="sq" style="background:var(--term)"></span>Term (size = genes, darker = higher Combined Score, log scale; grey = no score)</span>
+      <span><span class="dot" style="background:var(--gene)"></span>Gene (darker = shared by more terms)</span>
+      <span>Drag nodes, scroll to zoom, drag background to pan.</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Terms</h2>
+    <div class="row" style="margin-bottom:8px">
+      <input type="text" id="search" placeholder="Search terms or genes">
+      <label style="flex:0 0 auto;margin:0;font-weight:400"><input type="checkbox" id="onlyPass" checked> Passing only</label>
+    </div>
+    <div id="tableWrap"><table><thead><tr>
+      <th title="Uncheck to drop a term from the network">Use</th>
+      <th data-k="term">Term</th><th data-k="lib">Library</th>
+      <th data-k="adjP">Adj. P</th><th data-k="p">P</th>
+      <th data-k="n">Genes</th><th data-k="cs">Comb. score</th><th>Status</th><th>Gene list</th>
+    </tr></thead><tbody id="tbody"></tbody></table></div>
+    <small>Unchecked terms stay excluded from exports even if they pass the cutoff, and are listed in the report.</small>
+  </div>
+</section>
+</main>
+
+<script>
+/* Enrichr → Cytoscape core logic. Pure functions, no DOM. Runs in the browser and in Node (for tests). */
+(function (root) {
+"use strict";
+const VERSION = "1.2.0";
+
+/* ================= byte-level checks & decoding ================= */
+function sniffBinary(bytes) {
+  const b = bytes;
+  const startsWith = arr => arr.every((v, i) => b[i] === v);
+  if (startsWith([0x50, 0x4B, 0x03, 0x04])) return "a ZIP/Excel (.xlsx) file. In Excel use File → Save As → Text (Tab delimited), or download the table .txt from Enrichr";
+  if (startsWith([0xD0, 0xCF, 0x11, 0xE0])) return "an old Excel (.xls) file. Save it as Text (Tab delimited) first";
+  if (startsWith([0x1F, 0x8B])) return "a gzip-compressed file. Decompress it first";
+  if (startsWith([0x25, 0x50, 0x44, 0x46])) return "a PDF";
+  let zeros = 0; const n = Math.min(b.length, 4096);
+  for (let i = 0; i < n; i++) if (b[i] === 0) zeros++;
+  const utf16 = (b[0] === 0xFF && b[1] === 0xFE) || (b[0] === 0xFE && b[1] === 0xFF);
+  if (!utf16 && zeros > 0) return "a binary file, not a text table";
+  return null;
+}
+function decodeBytes(bytes) {
+  const issues = [];
+  if (bytes[0] === 0xFF && bytes[1] === 0xFE) { issues.push(info("encoding", "File is UTF-16 (Excel \"Unicode Text\"); decoded as UTF-16LE.")); return { text: new TextDecoder("utf-16le").decode(bytes.subarray(2)), issues }; }
+  if (bytes[0] === 0xFE && bytes[1] === 0xFF) { issues.push(info("encoding", "File is UTF-16BE; decoded accordingly.")); return { text: new TextDecoder("utf-16be").decode(bytes.subarray(2)), issues }; }
+  try { return { text: new TextDecoder("utf-8", { fatal: true }).decode(bytes), issues }; }
+  catch (e) {
+    issues.push(warn("encoding", "File is not valid UTF-8; decoded as Windows-1252 (Latin-1). Check that special characters in term names look right."));
+    return { text: new TextDecoder("windows-1252").decode(bytes), issues };
+  }
+}
+
+/* ================= issues ================= */
+const mk = level => (code, msg, items) => ({ level, code, msg, items: items || [] });
+const err = mk("error"), warn = mk("warn"), info = mk("info");
+
+/* ================= table parsing ================= */
+function detectDelimiter(headerLine) {
+  if (headerLine.includes("\t")) return "\t";
+  const count = ch => { let n = 0, q = false; for (const c of headerLine) { if (c === '"') q = !q; else if (!q && c === ch) n++; } return n; };
+  const c = count(","), s = count(";");
+  if (c === 0 && s === 0) return null;
+  return s > c ? ";" : ",";
+}
+// TSV: Enrichr writes unquoted fields. A field is unquoted only if it is fully wrapped in quotes.
+function unquoteTsvField(f) {
+  if (f.length >= 2 && f[0] === '"' && f[f.length - 1] === '"') {
+    const inner = f.slice(1, -1);
+    if (!/(^|[^"])"([^"]|$)/.test(inner.replace(/""/g, ""))) return inner.replace(/""/g, '"');
+  }
+  return f;
+}
+function parseTable(text) {
+  text = text.replace(/^﻿/, "");
+  const firstNL = text.search(/\r\n|\n|\r/);
+  const headerLine = firstNL < 0 ? text : text.slice(0, firstNL);
+  const delim = detectDelimiter(headerLine);
+  if (!delim) return { error: "Could not find a tab, comma or semicolon separating the columns in the first line." };
+  const rows = []; // {fields, line}
+  if (delim === "\t") {
+    const lines = text.split(/\r\n|\n|\r/);
+    lines.forEach((l, i) => { if (l.trim() !== "") rows.push({ fields: l.split("\t").map(unquoteTsvField), line: i + 1 }); });
+  } else {
+    let row = [], f = "", q = false, line = 1, rowLine = 1, wasQuoted = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; }
+        else { if (c === "\n") line++; f += c; }
+      } else if (c === '"' && f === "" && !wasQuoted) { q = true; wasQuoted = true; }
+      else if (c === delim) { row.push(f); f = ""; wasQuoted = false; }
+      else if (c === "\n" || c === "\r") {
+        if (c === "\r" && text[i + 1] === "\n") i++;
+        row.push(f); f = ""; wasQuoted = false;
+        if (row.some(x => x.trim() !== "")) rows.push({ fields: row, line: rowLine });
+        row = []; line++; rowLine = line;
+      } else f += c;
+    }
+    if (q) return { error: `Unclosed quote starting near line ${rowLine}. The file is malformed.` };
+    row.push(f); if (row.some(x => x.trim() !== "")) rows.push({ fields: row, line: rowLine });
+  }
+  return { rows, delim };
+}
+
+/* ================= numbers ================= */
+const NUM_RE = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
+const NA_RE = /^(na|nan|n\/a|null|none|-|)$/i;
+const STR_NA_RE = /^(na|nan|n\/a|null|none)$/i; // in text columns these mean "missing" and are written as empty
+function strictNum(s) { s = String(s == null ? "" : s).trim(); return NUM_RE.test(s) ? Number(s) : NaN; }
+
+/* ================= Enrichr parsing ================= */
+const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, "");
+const COLS = {
+  term: ["term", "termname", "name", "description", "pathway"],
+  lib: ["geneset", "library", "genesetlibrary", "genesets"],
+  overlap: ["overlap"],
+  p: ["pvalue", "pval", "p"],
+  adjP: ["adjustedpvalue", "adjpvalue", "padj", "padjusted", "qvalue", "fdr", "fdrqval", "adjp", "bhpvalue"],
+  or: ["oddsratio"],
+  cs: ["combinedscore"],
+  genes: ["genes", "overlappinggenes", "genelist", "overlapgenes"],
+};
+const MONTHS = "jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec";
+const EXCEL_DATE = [new RegExp(`^\\d{1,2}-(${MONTHS})$`, "i"), new RegExp(`^(${MONTHS})-\\d{1,2}$`, "i"),
+  /^\d{1,2}\/\d{1,2}\/\d{2,4}$/, /^\d{4}-\d{2}-\d{2}$/, /^\d+(\.\d+)?E\+\d+$/i, /^\d{5}$/];
+
+function parseEnrichr(bytesOrText, fileName) {
+  const issues = [];
+  let text;
+  if (typeof bytesOrText === "string") text = bytesOrText;
+  else {
+    if (!bytesOrText.length) return { ok: false, issues: [err("empty", "The file is empty.")] };
+    const bin = sniffBinary(bytesOrText);
+    if (bin) return { ok: false, issues: [err("binary", `This looks like ${bin}.`)] };
+    const d = decodeBytes(bytesOrText); text = d.text; issues.push(...d.issues);
+  }
+  if (!text.trim()) return { ok: false, issues: [err("empty", "The file is empty.")] };
+  if (/^\s*<(!doctype|html|\?xml)/i.test(text)) return { ok: false, issues: [err("html", "This is an HTML/XML page, not an Enrichr table. Use the Enrichr 'Export entries to table' download.")] };
+
+  const t = parseTable(text);
+  if (t.error) return { ok: false, issues: [err("parse", t.error)] };
+  if (t.rows.length < 2) return { ok: false, issues: [err("norows", "The file has a header but no data rows.")] };
+  const H = t.rows[0].fields.map(h => h.trim());
+  // duplicate / empty headers
+  const seen = new Map();
+  H.forEach((h, i) => { const k = h.toLowerCase(); if (!h) return; if (seen.has(k)) seen.get(k).push(i); else seen.set(k, [i]); });
+  const dups = [...seen.entries()].filter(([, v]) => v.length > 1).map(([k]) => k);
+  if (dups.length) return { ok: false, issues: [err("dupheader", `Duplicate column names: ${dups.join(", ")}. Each column must have a unique name.`)] };
+  const emptyHeaders = H.map((h, i) => h ? -1 : i).filter(i => i >= 0);
+
+  const hn = H.map(norm);
+  const map = {};
+  for (const [k, names] of Object.entries(COLS)) {
+    let idx = -1; for (const n of names) { idx = hn.indexOf(n); if (idx >= 0) break; }
+    map[k] = idx;
+  }
+  const missing = [];
+  if (map.term < 0) missing.push("Term");
+  if (map.genes < 0) missing.push("Genes");
+  if (map.p < 0 && map.adjP < 0) missing.push("P-value or Adjusted P-value");
+  if (missing.length) return { ok: false, issues: [err("columns", `Required column(s) not found: ${missing.join(", ")}. Columns in this file: ${H.join(" | ")}`)] };
+  if (map.adjP < 0) issues.push(warn("noadj", "No adjusted P-value (FDR) column. Only the raw P-value can be used as a cutoff, which does not correct for multiple testing."));
+  if (emptyHeaders.length) issues.push(warn("emptyheader", `${emptyHeaders.length} column(s) have no header name and were ignored.`));
+
+  const libDefault = String(fileName || "input").replace(/\.(txt|tsv|csv)$/i, "").replace(/_table$/i, "");
+  const out = [], bad = { fields: [], noTerm: [], noGenes: [], pBad: [], adjBad: [], adjLtP: [], dupGenes: [], overlapMismatch: [], badOverlap: [] };
+  for (let r = 1; r < t.rows.length; r++) {
+    const { fields, line } = t.rows[r];
+    let F = fields;
+    while (F.length > H.length && F[F.length - 1].trim() === "") F = F.slice(0, -1);
+    if (F.length !== H.length) { bad.fields.push(`line ${line}: ${F.length} fields, header has ${H.length}`); continue; }
+    const term = F[map.term].replace(/[\t\r\n]+/g, " ").trim();
+    if (!term) { bad.noTerm.push(`line ${line}`); continue; }
+    const gRaw = F[map.genes].replace(/[\t\r\n]+/g, " ").trim();
+    const sep = gRaw.includes(";") ? ";" : gRaw.includes(",") ? "," : gRaw.includes("|") ? "|" : null;
+    const gList = (sep ? gRaw.split(sep) : [gRaw]).map(g => g.trim()).filter(g => g !== "");
+    const genes = [...new Set(gList)];
+    if (genes.length !== gList.length) bad.dupGenes.push(`${term} (line ${line})`);
+    if (!genes.length) { bad.noGenes.push(`${term} (line ${line})`); continue; }
+    const pRaw = map.p >= 0 ? F[map.p].trim() : "", adjRaw = map.adjP >= 0 ? F[map.adjP].trim() : "";
+    let p = map.p >= 0 ? strictNum(pRaw) : NaN, adjP = map.adjP >= 0 ? strictNum(adjRaw) : NaN;
+    if (map.p >= 0 && !(p >= 0 && p <= 1)) { bad.pBad.push(`${term} (line ${line}): "${pRaw}"`); p = NaN; }
+    if (map.adjP >= 0 && !(adjP >= 0 && adjP <= 1)) { bad.adjBad.push(`${term} (line ${line}): "${adjRaw}"`); adjP = NaN; }
+    if (isFinite(p) && isFinite(adjP) && adjP < p * (1 - 1e-9)) bad.adjLtP.push(`${term}: P=${pRaw}, adj=${adjRaw}`);
+    const overlap = map.overlap >= 0 ? F[map.overlap].trim() : "";
+    if (map.overlap >= 0) {
+      const m = /^(\d+)\s*\/\s*(\d+)$/.exec(overlap);
+      if (!m) bad.badOverlap.push(`${term}: "${overlap}"`);
+      else if (+m[1] !== genes.length) bad.overlapMismatch.push(`${term}: Overlap says ${m[1]}, Genes lists ${genes.length}`);
+    }
+    const meta = {}; H.forEach((h, i) => { if (h) meta[h] = F[i].trim(); });
+    out.push({
+      term, lib: map.lib >= 0 && F[map.lib].trim() ? F[map.lib].trim() : libDefault,
+      overlap, p, adjP, or: map.or >= 0 ? strictNum(F[map.or]) : NaN, cs: map.cs >= 0 ? strictNum(F[map.cs]) : NaN,
+      genes, n: genes.length, meta, line, file: fileName,
+    });
+  }
+  const B = bad;
+  if (B.fields.length) issues.push(warn("fields", `${B.fields.length} row(s) have the wrong number of columns and were SKIPPED.`, B.fields));
+  if (B.noTerm.length) issues.push(warn("noterm", `${B.noTerm.length} row(s) have an empty Term and were SKIPPED.`, B.noTerm));
+  if (B.noGenes.length) issues.push(warn("nogenes", `${B.noGenes.length} term(s) have an empty Genes field and were SKIPPED.`, B.noGenes));
+  if (B.pBad.length) issues.push(warn("pbad", `${B.pBad.length} term(s) have a P-value that is missing, not a number, or outside 0–1. They can never pass a P-value cutoff. (A comma decimal like "0,05" counts as invalid.)`, B.pBad));
+  if (B.adjBad.length) issues.push(warn("adjbad", `${B.adjBad.length} term(s) have an adjusted P-value that is missing, not a number, or outside 0–1. They can never pass an FDR cutoff.`, B.adjBad));
+  if (B.adjLtP.length) issues.push(warn("adjltp", `${B.adjLtP.length} term(s) have adjusted P < raw P, which Benjamini–Hochberg cannot produce. Columns may be swapped or the file edited.`, B.adjLtP));
+  if (B.dupGenes.length) issues.push(warn("dupgenes", `${B.dupGenes.length} term(s) list the same gene twice; duplicates were collapsed.`, B.dupGenes));
+  if (B.badOverlap.length) issues.push(warn("badoverlap", `${B.badOverlap.length} term(s) have an Overlap value not in the form k/N.`, B.badOverlap));
+  if (B.overlapMismatch.length) issues.push(warn("overlapmismatch", `${B.overlapMismatch.length} term(s): the Overlap count does not match the number of genes listed. The gene list was used.`, B.overlapMismatch));
+  if (!out.length) return { ok: false, issues: issues.concat([err("novalid", "No valid rows remain after validation.")]) };
+
+  // duplicate terms within this file
+  const byKey = new Map(), dupSame = [], dupConflict = [];
+  for (const row of out) {
+    const k = row.lib + "\u0000" + row.term;
+    if (!byKey.has(k)) { byKey.set(k, row); continue; }
+    const a = byKey.get(k);
+    if (JSON.stringify(a.meta) === JSON.stringify(row.meta)) { row.dropped = true; dupSame.push(row.term); }
+    else { a.conflict = true; row.conflict = true; dupConflict.push(`${row.term} (lines ${a.line} and ${row.line})`); }
+  }
+  let rows = out.filter(r => !r.dropped);
+  if (dupSame.length) issues.push(info("dupsame", `${dupSame.length} exact duplicate row(s) removed.`, dupSame));
+  if (dupConflict.length) { rows = rows.filter(r => !r.conflict); issues.push(warn("dupconflict", `${dupConflict.length} term(s) appear more than once with DIFFERENT values. All copies were SKIPPED because it is unclear which is right.`, dupConflict)); }
+
+  geneSymbolChecks(rows, issues);
+  return { ok: true, rows, header: H, mapping: Object.fromEntries(Object.entries(map).map(([k, i]) => [k, i >= 0 ? H[i] : null])), delimiter: t.delim, issues };
+}
+function geneSymbolChecks(rows, issues) {
+  const all = new Set(rows.flatMap(r => r.genes));
+  const mangled = [...all].filter(g => EXCEL_DATE.some(re => re.test(g)));
+  if (mangled.length) issues.push(warn("excel", `${mangled.length} gene name(s) look like Excel turned them into dates or numbers (e.g. SEPT2 → "2-Sep", MARCH1 → "1-Mar"). They are kept as written; fix the source file if they are wrong.`, mangled));
+  const byLower = new Map();
+  all.forEach(g => { const k = g.toUpperCase(); if (!byLower.has(k)) byLower.set(k, new Set()); byLower.get(k).add(g); });
+  const caseDup = [...byLower.values()].filter(s => s.size > 1).map(s => [...s].join(" / "));
+  if (caseDup.length) issues.push(warn("case", `${caseDup.length} gene(s) appear with different capitalisation and will be SEPARATE nodes (e.g. ${caseDup[0]}). Check for mixed human/mouse libraries.`, caseDup));
+  const ws = [...all].filter(g => /\s/.test(g));
+  if (ws.length) issues.push(warn("ws", `${ws.length} gene name(s) contain spaces.`, ws));
+}
+
+/* ================= merging several files ================= */
+function mergeLoaded(existing, incoming, fileName) {
+  const have = new Map(existing.map(t => [t.lib + "\u0000" + t.term, t]));
+  const added = [], skippedSame = [], conflicts = [];
+  for (const t of incoming) {
+    const k = t.lib + "\u0000" + t.term;
+    if (!have.has(k)) { added.push(t); have.set(k, t); continue; }
+    if (JSON.stringify(have.get(k).meta) === JSON.stringify(t.meta)) skippedSame.push(t.term);
+    else conflicts.push(`${t.term} [${t.lib}]`);
+  }
+  const issues = [];
+  if (skippedSame.length) issues.push(info("mergesame", `${skippedSame.length} term(s) were already loaded from another file with identical values and were not added twice.`, skippedSame));
+  if (conflicts.length) issues.push(warn("mergeconflict", `${conflicts.length} term(s) were already loaded from another file with DIFFERENT values. The first file's version was kept. If both files are the same library from different analyses, rename one file so they get separate library names.`, conflicts));
+  return { added, issues };
+}
+
+/* ================= selection (filtering) ================= */
+// Operator: a term passes when metric <= cutoff (inclusive).
+function metricOf(t, metric) { return metric === "p" ? t.p : t.adjP; }
+function compareTerms(metric) {
+  return (a, b) => {
+    const x = metricOf(a, metric), y = metricOf(b, metric);
+    if (x !== y) return x - y;
+    const ca = isFinite(a.cs) ? a.cs : -Infinity, cb = isFinite(b.cs) ? b.cs : -Infinity;
+    if (ca !== cb) return cb - ca;
+    return a.lib < b.lib ? -1 : a.lib > b.lib ? 1 : a.term < b.term ? -1 : a.term > b.term ? 1 : 0;
+  };
+}
+function select(terms, o) {
+  // o: {metric, cutoff, minGenes, topN, libs:Set, excluded:Set(keys)}
+  const reasons = new Map(); const cand = [];
+  for (const t of terms) {
+    const k = keyOf(t), v = metricOf(t, o.metric);
+    if (!o.libs.has(t.lib)) reasons.set(k, "library not selected");
+    else if (o.excluded.has(k)) reasons.set(k, "excluded by hand");
+    else if (!isFinite(v)) reasons.set(k, "cutoff value missing/invalid");
+    else if (!(v <= o.cutoff)) reasons.set(k, "above cutoff");
+    else if (t.n < o.minGenes) reasons.set(k, `fewer than ${o.minGenes} genes`);
+    else cand.push(t);
+  }
+  cand.sort(compareTerms(o.metric));
+  let pass = cand, tie = null;
+  if (o.topN > 0 && cand.length > o.topN) {
+    pass = cand.slice(0, o.topN);
+    const last = metricOf(pass[pass.length - 1], o.metric), next = metricOf(cand[o.topN], o.metric);
+    if (last === next) tie = `The top-${o.topN} limit splits terms with identical ${o.metric === "p" ? "P" : "adjusted P"} (${last}). Which of the tied terms are kept depends on Combined Score, then name.`;
+    cand.slice(o.topN).forEach(t => reasons.set(keyOf(t), `outside top ${o.topN}`));
+  }
+  return { pass, reasons, tie };
+}
+const keyOf = t => t.lib + "::" + t.term;
+
+/* ================= meta columns ================= */
+const RESERVED = new Set(["id", "name", "shared_name", "selected", "suid", "label", "type", "gene_symbol", "library", "adj_p_value", "p_value",
+  "neg_log10_metric", "combined_score", "odds_ratio", "overlap_k", "term_set_size", "gene_ratio", "n_genes", "n_terms", "degree", "terms",
+  "node_size", "node_color", "color_scale_value", "label_size", "shape", "source_file", "source_line"]);
+function metaColumns(terms) {
+  const order = [], seen = new Set();
+  terms.forEach(t => Object.keys(t.meta).forEach(k => { if (!seen.has(k)) { seen.add(k); order.push(k); } }));
+  const used = new Set();
+  return order.map(src => {
+    const vals = terms.map(t => t.meta[src]).filter(v => v !== undefined && !NA_RE.test(v));
+    const numeric = vals.length > 0 && vals.every(v => NUM_RE.test(v));
+    const isInt = numeric && vals.every(v => /^[+-]?\d+$/.test(v) && Math.abs(+v) < 2147483647);
+    let out = src; while (RESERVED.has(out.toLowerCase()) || used.has(out.toLowerCase())) out = "Enrichr " + out;
+    used.add(out.toLowerCase());
+    return { src, out, kind: !numeric ? "string" : isInt ? "int" : "float" };
+  });
+}
+function metaValue(raw, kind) {
+  if (raw === undefined) return null;
+  if (kind === "string") return raw === "" || STR_NA_RE.test(raw) ? null : raw;
+  if (NA_RE.test(raw)) return null;
+  return strictNum(raw);
+}
+
+/* ================= network ================= */
+function overlapParts(o) {
+  const m = /^\s*(\d+)\s*\/\s*(\d+)\s*$/.exec(o || "");
+  if (!m) return { overlap_k: null, term_set_size: null, gene_ratio: null };
+  return { overlap_k: +m[1], term_set_size: +m[2], gene_ratio: +m[2] ? +m[1] / +m[2] : null };
+}
+function mix(a, b, s) {
+  const pa = [1, 3, 5].map(i => parseInt(a.substr(i, 2), 16)), pb = [1, 3, 5].map(i => parseInt(b.substr(i, 2), 16));
+  return "#" + pa.map((v, i) => Math.round(v + (pb[i] - v) * s).toString(16).padStart(2, "0")).join("");
+}
+function buildNetwork(pass, allTerms, o) {
+  // o: {metric, geneMode:'shared'|'copy'}
+  const mcols = metaColumns(allTerms);
+  const nodes = new Map(), edges = [];
+  const geneTerms = new Map();
+  pass.forEach(t => t.genes.forEach(g => { if (!geneTerms.has(g)) geneTerms.set(g, []); geneTerms.get(g).push(t.term); }));
+  const sig = pass.map(t => -Math.log10(Math.max(metricOf(t, o.metric), 1e-300)));
+  // Term colour = Combined Score on a log scale: log10(1 + max(CS, 0)), min–max scaled over the exported terms.
+  // Combined Score is heavily right-skewed, so a linear scale would leave almost every term pale.
+  const csLog = pass.map(t => isFinite(t.cs) ? Math.log10(1 + Math.max(t.cs, 0)) : NaN);
+  const fin = csLog.filter(isFinite);
+  const cMin = fin.reduce((a, b) => Math.min(a, b), Infinity), cMax = fin.reduce((a, b) => Math.max(a, b), -Infinity);
+  const maxN = pass.reduce((a, t) => Math.max(a, t.n), 1);
+  let maxDeg = 1; geneTerms.forEach(v => { if (v.length > maxDeg) maxDeg = v.length; });
+  const nameCount = {}; pass.forEach(t => { nameCount[t.term] = (nameCount[t.term] || 0) + 1; });
+  const taken = new Set(o.geneMode === "shared" ? geneTerms.keys() : []);
+  const termId = new Map();
+  pass.forEach((t, i) => {
+    let id = nameCount[t.term] > 1 ? `${t.term} [${t.lib}]` : t.term;
+    while (taken.has(id)) id += " (term)";
+    taken.add(id); termId.set(keyOf(t), id);
+    const s = !isFinite(csLog[i]) ? null : cMax > cMin ? (csLog[i] - cMin) / (cMax - cMin) : 1;
+    nodes.set(id, {
+      name: id, label: t.term, type: "term", library: t.lib,
+      adj_p_value: isFinite(t.adjP) ? t.adjP : null, p_value: isFinite(t.p) ? t.p : null, neg_log10_metric: sig[i],
+      combined_score: isFinite(t.cs) ? t.cs : null, odds_ratio: isFinite(t.or) ? t.or : null,
+      ...overlapParts(t.overlap), n_genes: t.n, degree: t.n,
+      source_file: t.file, source_line: t.line,
+      node_size: Math.round((35 + 45 * Math.sqrt(t.n / maxN)) * 10) / 10,
+      node_color: s === null ? "#BDBDBD" : mix("#f6c9a8", "#b8361a", s), color_scale_value: isFinite(csLog[i]) ? csLog[i] : null, label_size: 14, shape: "ROUND_RECTANGLE",
+      ...Object.fromEntries(mcols.map(c => [c.out, metaValue(t.meta[c.src], c.kind)])),
+    });
+  });
+  pass.forEach(t => {
+    const tid = termId.get(keyOf(t));
+    t.genes.forEach(g => {
+      let gid = g;
+      if (o.geneMode === "copy") { gid = `${g} @ ${tid}`; while (taken.has(gid)) gid += " (gene)"; taken.add(gid); }
+      const deg = geneTerms.get(g).length;
+      if (!nodes.has(gid)) {
+        const s = maxDeg > 1 ? (deg - 1) / (maxDeg - 1) : 0;
+        nodes.set(gid, {
+          name: gid, label: g, type: "gene", gene_symbol: g,
+          n_terms: deg, degree: o.geneMode === "shared" ? deg : 1, terms: geneTerms.get(g).join("; "),
+          node_size: Math.round((18 + (o.geneMode === "shared" ? 22 * Math.sqrt(s) : 0)) * 10) / 10,
+          node_color: mix("#b9d7f0", "#14548f", o.geneMode === "shared" ? s : 0), label_size: 10, shape: "ELLIPSE",
+        });
+      }
+      edges.push({ source: tid, target: gid, interaction: "contains", term: t.term, gene: g, library: t.lib,
+        adj_p_value: isFinite(t.adjP) ? t.adjP : null, p_value: isFinite(t.p) ? t.p : null,
+        combined_score: isFinite(t.cs) ? t.cs : null, odds_ratio: isFinite(t.or) ? t.or : null });
+    });
+  });
+  return { nodes: [...nodes.values()], edges, mcols, termId, geneTerms };
+}
+
+/* ================= exports ================= */
+const EDGE_COLS = ["source", "target", "interaction", "term", "gene", "library", "adj_p_value", "p_value", "combined_score", "odds_ratio"];
+const NODE_BASE = ["name", "label", "type", "gene_symbol", "library", "adj_p_value", "p_value", "neg_log10_metric", "combined_score", "odds_ratio",
+  "overlap_k", "term_set_size", "gene_ratio", "n_genes", "n_terms", "degree", "terms", "source_file", "source_line", "node_size", "node_color", "color_scale_value", "label_size", "shape"];
+const BASE_FLOAT = ["adj_p_value", "p_value", "neg_log10_metric", "combined_score", "odds_ratio", "gene_ratio", "node_size", "color_scale_value"];
+const nodeCols = net => NODE_BASE.concat(net.mcols.map(c => c.out));
+const isNull = v => v === null || v === undefined || (typeof v === "number" && !isFinite(v));
+function cell(v) { return isNull(v) ? "" : String(v).replace(/[\t\r\n]+/g, " "); }
+function toTSV(cols, rows) { return cols.join("\t") + "\n" + rows.map(r => cols.map(c => cell(r[c])).join("\t")).join("\n") + "\n"; }
+function edgesTSV(net) { return toTSV(EDGE_COLS, net.edges); }
+function nodesTSV(net) { return toTSV(nodeCols(net), net.nodes); }
+function filteredTermsTSV(pass, header) {
+  const cols = header.includes("Library") ? header : header.concat(["Library"]);
+  return toTSV(cols, pass.map(t => ({ ...t.meta, Library: t.meta.Library !== undefined ? t.meta.Library : t.lib })));
+}
+function cyjs(net, positions, netAttrs) {
+  const cols = nodeCols(net);
+  const floats = new Set(BASE_FLOAT.concat(net.mcols.filter(c => c.kind === "float").map(c => c.out)));
+  const nodes = net.nodes.map(n => {
+    const d = { id: n.name, shared_name: n.name };
+    cols.forEach(c => { if (!isNull(n[c])) d[c] = n[c]; });
+    const el = { data: d };
+    const p = positions && positions.get(n.name);
+    if (p) el.position = { x: Math.round(p.x * 20) / 10, y: Math.round(p.y * 20) / 10 };
+    return el;
+  });
+  const edges = net.edges.map((e, i) => {
+    const d = { id: "e" + i, name: `${e.source} (contains) ${e.target}`, shared_name: `${e.source} (contains) ${e.target}` };
+    EDGE_COLS.forEach(c => { if (!isNull(e[c])) d[c] = e[c]; });
+    return { data: d };
+  });
+  const doc = { format_version: "1.0", generated_by: "enrichr_to_cytoscape " + VERSION, target_cytoscapejs_version: "~2.1",
+    data: netAttrs, elements: { nodes, edges } };
+  // Cytoscape types a column from its values: write Double columns with a decimal point so 18 and 18.5 share one type.
+  return JSON.stringify(doc, (k, v) => (floats.has(k) || k === "x" || k === "y") && typeof v === "number" && Number.isInteger(v) ? "__F__" + v : v)
+    .replace(/"__F__(-?\d+)"/g, "$1.0");
+}
+const STYLE_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<vizmap documentVersion="3.0" id="VizMap-enrichr">
+  <visualStyle name="Enrichr bipartite">
+    <network>
+      <visualProperty name="NETWORK_BACKGROUND_PAINT" default="#FFFFFF"/>
+    </network>
+    <node>
+      <dependency name="nodeSizeLocked" value="true"/>
+      <dependency name="nodeCustomGraphicsSizeSync" value="true"/>
+      <visualProperty name="NODE_FILL_COLOR" default="#CCCCCC">
+        <passthroughMapping attributeName="node_color" attributeType="string"/>
+      </visualProperty>
+      <visualProperty name="NODE_SIZE" default="25.0">
+        <passthroughMapping attributeName="node_size" attributeType="float"/>
+      </visualProperty>
+      <visualProperty name="NODE_SHAPE" default="ELLIPSE">
+        <discreteMapping attributeName="type" attributeType="string">
+          <discreteMappingEntry attributeValue="term" value="ROUND_RECTANGLE"/>
+          <discreteMappingEntry attributeValue="gene" value="ELLIPSE"/>
+        </discreteMapping>
+      </visualProperty>
+      <visualProperty name="NODE_LABEL" default="">
+        <passthroughMapping attributeName="label" attributeType="string"/>
+      </visualProperty>
+      <visualProperty name="NODE_LABEL_FONT_SIZE" default="10">
+        <passthroughMapping attributeName="label_size" attributeType="integer"/>
+      </visualProperty>
+      <visualProperty name="NODE_LABEL_COLOR" default="#1D2330"/>
+      <visualProperty name="NODE_BORDER_WIDTH" default="0.0"/>
+      <visualProperty name="NODE_TRANSPARENCY" default="255"/>
+      <visualProperty name="NODE_LABEL_POSITION" default="S,N,c,0.00,3.00"/>
+    </node>
+    <edge>
+      <visualProperty name="EDGE_STROKE_UNSELECTED_PAINT" default="#B4BCC8"/>
+      <visualProperty name="EDGE_UNSELECTED_PAINT" default="#B4BCC8"/>
+      <visualProperty name="EDGE_WIDTH" default="1.5"/>
+      <visualProperty name="EDGE_TRANSPARENCY" default="200"/>
+      <visualProperty name="EDGE_TARGET_ARROW_SHAPE" default="NONE"/>
+    </edge>
+  </visualStyle>
+</vizmap>
+`;
+
+/* ================= verification: re-read every export and compare with the selection ================= */
+function verify(ctx) {
+  // ctx: {terms, sel, opts, net, files:{edges, nodes, cyjs, terms}}
+  const fails = [], checks = [];
+  const ok = (name, cond, detail) => { checks.push(name); if (!cond) fails.push(name + (detail ? ": " + detail : "")); };
+  const { terms, sel, opts, net, files } = ctx;
+  // 1. selection rule
+  const passKeys = new Set(sel.pass.map(keyOf));
+  const badPass = sel.pass.filter(t => !(metricOf(t, opts.metric) <= opts.cutoff) || t.n < opts.minGenes || !opts.libs.has(t.lib) || opts.excluded.has(keyOf(t)));
+  ok("every exported term meets the cutoff and filters", !badPass.length, badPass.map(t => t.term).slice(0, 5).join(", "));
+  const missed = terms.filter(t => !passKeys.has(keyOf(t)) && opts.libs.has(t.lib) && !opts.excluded.has(keyOf(t)) &&
+    metricOf(t, opts.metric) <= opts.cutoff && t.n >= opts.minGenes && !(sel.reasons.get(keyOf(t)) || "").startsWith("outside top"));
+  ok("no qualifying term was left out", !missed.length, missed.map(t => t.term).slice(0, 5).join(", "));
+  ok("every loaded term is either exported or has a recorded reason", terms.every(t => passKeys.has(keyOf(t)) !== sel.reasons.has(keyOf(t))));
+  // expected pairs
+  const expected = new Map(); // termId -> Set(genes)
+  sel.pass.forEach(t => expected.set(net.termId.get(keyOf(t)), new Set(t.genes)));
+  const expPairs = new Set(); expected.forEach((gs, tid) => gs.forEach(g => expPairs.add(tid + "\u0000" + g)));
+  // 2. edges.tsv
+  const eRows = readTSV(files.edges);
+  ok("edges.tsv header", eRows.header.join("\t") === EDGE_COLS.join("\t"));
+  const ePairs = new Set(eRows.rows.map(r => r.source + "\u0000" + r.gene));
+  ok("edges.tsv has one row per term–gene pair", eRows.rows.length === expPairs.size && ePairs.size === expPairs.size, `${eRows.rows.length} rows, expected ${expPairs.size}`);
+  ok("edges.tsv term–gene pairs match the input exactly", [...expPairs].every(p => ePairs.has(p)));
+  const termByKey = new Map(sel.pass.map(t => [net.termId.get(keyOf(t)), t]));
+  const eValBad = eRows.rows.filter(r => { const t = termByKey.get(r.source); return !t || !numEq(r.adj_p_value, t.adjP) || !numEq(r.p_value, t.p) || !numEq(r.combined_score, t.cs); });
+  ok("edges.tsv P / adjusted P / combined score equal the input", !eValBad.length, eValBad.slice(0, 3).map(r => r.source).join(", "));
+  // 3. nodes.tsv
+  const nRows = readTSV(files.nodes);
+  const nameSet = new Set(nRows.rows.map(r => r.name));
+  ok("nodes.tsv names are unique", nameSet.size === nRows.rows.length);
+  ok("every edge endpoint exists in nodes.tsv", eRows.rows.every(r => nameSet.has(r.source) && nameSet.has(r.target)));
+  const nTerms = nRows.rows.filter(r => r.type === "term");
+  ok("nodes.tsv has exactly the passing terms", nTerms.length === sel.pass.length && nTerms.every(r => termByKey.has(r.name)));
+  const metaBad = [];
+  nTerms.forEach(r => { const t = termByKey.get(r.name); if (!t) return;
+    net.mcols.forEach(c => { const raw = t.meta[c.src]; if (!metaEq(r[c.out], raw, c.kind)) metaBad.push(`${t.term} / ${c.src}: "${r[c.out]}" vs "${raw}"`); }); });
+  ok("nodes.tsv: every Enrichr column equals the input value", !metaBad.length, metaBad.slice(0, 3).join("; "));
+  // 4. cyjs
+  let cy = null; try { cy = JSON.parse(files.cyjs); } catch (e) { }
+  ok("network.cyjs is valid JSON", !!cy);
+  if (cy) {
+    const cn = cy.elements.nodes.map(n => n.data), ce = cy.elements.edges.map(e => e.data);
+    ok("network.cyjs node and edge counts match", cn.length === nRows.rows.length && ce.length === eRows.rows.length);
+    const idSet = new Set(cn.map(d => d.id));
+    ok("network.cyjs ids are unique and every edge connects existing nodes", idSet.size === cn.length && ce.every(e => idSet.has(e.source) && idSet.has(e.target)));
+    const cPairs = new Set(ce.map(e => e.source + "\u0000" + e.gene));
+    ok("network.cyjs term–gene pairs match the input exactly", cPairs.size === expPairs.size && [...expPairs].every(p => cPairs.has(p)));
+    const cyBad = [];
+    cn.filter(d => d.type === "term").forEach(d => { const t = termByKey.get(d.id); if (!t) { cyBad.push(d.id); return; }
+      net.mcols.forEach(c => { const v = d[c.out]; if (!metaEq(v === undefined ? "" : String(v), t.meta[c.src], c.kind)) cyBad.push(`${t.term} / ${c.src}`); }); });
+    ok("network.cyjs: every Enrichr column equals the input value", !cyBad.length, cyBad.slice(0, 3).join("; "));
+    const typeBad = [];
+    net.mcols.forEach(c => { const vals = cn.filter(d => d.type === "term" && d[c.out] !== undefined).map(d => d[c.out]);
+      if (c.kind === "string" && vals.some(v => typeof v !== "string")) typeBad.push(c.src);
+      if (c.kind !== "string" && vals.some(v => typeof v !== "number")) typeBad.push(c.src); });
+    ok("network.cyjs column types are consistent", !typeBad.length, typeBad.join(", "));
+  }
+  // 5. filtered terms
+  const fRows = readTSV(files.terms);
+  ok("filtered_terms.tsv has one row per passing term", fRows.rows.length === sel.pass.length);
+  return { ok: !fails.length, checks, fails };
+}
+function readTSV(s) {
+  const lines = s.replace(/\n$/, "").split("\n");
+  const header = lines[0].split("\t");
+  return { header, rows: lines.slice(1).filter(l => l !== "").map(l => { const f = l.split("\t"); const o = {}; header.forEach((h, i) => o[h] = f[i] === undefined ? "" : f[i]); return o; }) };
+}
+function numEq(s, v) { if (!isFinite(v)) return s === "" || s === undefined; return Number(s) === v; }
+function metaEq(exported, raw, kind) {
+  raw = raw === undefined ? "" : raw;
+  const cleanRaw = raw.replace(/[\t\r\n]+/g, " ");
+  if (kind === "string") return (exported || "") === (STR_NA_RE.test(cleanRaw) ? "" : cleanRaw);
+  if (NA_RE.test(raw)) return exported === "" || exported === undefined;
+  return Number(exported) === strictNum(raw);
+}
+
+/* ================= SHA-256 & ZIP (no dependencies) ================= */
+const utf8 = s => new TextEncoder().encode(s);
+function sha256(data) {
+  const bytes = typeof data === "string" ? utf8(data) : data;
+  const K = new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+  const H = new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
+  const l = bytes.length, nBlocks = ((l + 9 + 63) >> 6);
+  const buf = new Uint8Array(nBlocks * 64); buf.set(bytes); buf[l] = 0x80;
+  const dv = new DataView(buf.buffer); dv.setUint32(buf.length - 4, (l * 8) >>> 0); dv.setUint32(buf.length - 8, Math.floor(l / 0x20000000));
+  const W = new Uint32Array(64);
+  for (let b = 0; b < nBlocks; b++) {
+    for (let i = 0; i < 16; i++) W[i] = dv.getUint32(b * 64 + i * 4);
+    for (let i = 16; i < 64; i++) { const a = W[i-15], c = W[i-2];
+      const s0 = ((a>>>7)|(a<<25)) ^ ((a>>>18)|(a<<14)) ^ (a>>>3), s1 = ((c>>>17)|(c<<15)) ^ ((c>>>19)|(c<<13)) ^ (c>>>10);
+      W[i] = (W[i-16] + s0 + W[i-7] + s1) >>> 0; }
+    let [a, bb, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const S1 = ((e>>>6)|(e<<26)) ^ ((e>>>11)|(e<<21)) ^ ((e>>>25)|(e<<7)), ch = (e & f) ^ (~e & g);
+      const t1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
+      const S0 = ((a>>>2)|(a<<30)) ^ ((a>>>13)|(a<<19)) ^ ((a>>>22)|(a<<10)), mj = (a & bb) ^ (a & c) ^ (bb & c);
+      const t2 = (S0 + mj) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = bb; bb = a; a = (t1 + t2) >>> 0;
+    }
+    H[0]+=a; H[1]+=bb; H[2]+=c; H[3]+=d; H[4]+=e; H[5]+=f; H[6]+=g; H[7]+=h;
+  }
+  return [...H].map(x => x.toString(16).padStart(8, "0")).join("");
+}
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zip(files, date) { // files: [{name, data:string|Uint8Array}] → Uint8Array (stored, no compression)
+  date = date || new Date();
+  const dosT = (date.getHours() << 11) | (date.getMinutes() << 5) | (date.getSeconds() >> 1);
+  const dosD = ((date.getFullYear() - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate();
+  const parts = [], central = []; let off = 0;
+  for (const f of files) {
+    const name = utf8(f.name), data = typeof f.data === "string" ? utf8(f.data) : f.data, crc = crc32(data);
+    const lh = new DataView(new ArrayBuffer(30));
+    [[0,0x04034b50,4],[4,20,2],[6,0x0800,2],[8,0,2],[10,dosT,2],[12,dosD,2],[14,crc,4],[18,data.length,4],[22,data.length,4],[26,name.length,2],[28,0,2]]
+      .forEach(([o, v, s]) => s === 4 ? lh.setUint32(o, v, true) : lh.setUint16(o, v, true));
+    parts.push(new Uint8Array(lh.buffer), name, data);
+    const ch = new DataView(new ArrayBuffer(46));
+    [[0,0x02014b50,4],[4,20,2],[6,20,2],[8,0x0800,2],[10,0,2],[12,dosT,2],[14,dosD,2],[16,crc,4],[20,data.length,4],[24,data.length,4],[28,name.length,2],[30,0,2],[32,0,2],[34,0,2],[36,0,2],[38,0,4],[42,off,4]]
+      .forEach(([o, v, s]) => s === 4 ? ch.setUint32(o, v, true) : ch.setUint16(o, v, true));
+    central.push(new Uint8Array(ch.buffer), name);
+    off += 30 + name.length + data.length;
+  }
+  const cdSize = central.reduce((s, p) => s + p.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  [[0,0x06054b50,4],[4,0,2],[6,0,2],[8,files.length,2],[10,files.length,2],[12,cdSize,4],[16,off,4],[20,0,2]]
+    .forEach(([o, v, s]) => s === 4 ? end.setUint32(o, v, true) : end.setUint16(o, v, true));
+  const all = parts.concat(central, [new Uint8Array(end.buffer)]);
+  const out = new Uint8Array(all.reduce((s, p) => s + p.length, 0)); let p = 0;
+  all.forEach(a => { out.set(a, p); p += a.length; });
+  return out;
+}
+
+/* ================= full export bundle ================= */
+function buildExport(state) {
+  // state: {terms, opts, inputs:[{name,size,sha256,rows}], fileIssues:[{file,issues}], positions:Map, netName, now:Date}
+  const { terms, opts } = state;
+  const sel = select(terms, opts);
+  if (!sel.pass.length) return { ok: false, error: "No terms pass the current filters; nothing to export." };
+  const net = buildNetwork(sel.pass, terms, opts);
+  const metricName = opts.metric === "p" ? "P-value" : "Adjusted P-value";
+  const netAttrs = { name: state.netName, shared_name: state.netName, tool: "enrichr_to_cytoscape " + VERSION,
+    cutoff_column: metricName, cutoff_rule: `${metricName} <= ${opts.cutoffText}`, cutoff: opts.cutoff,
+    min_genes: opts.minGenes, top_n: opts.topN, gene_nodes: opts.geneMode,
+    libraries: [...opts.libs].join("; "), input_files: state.inputs.map(i => `${i.name} (sha256 ${i.sha256})`).join("; "),
+    n_terms: sel.pass.length, n_genes: net.nodes.filter(n => n.type === "gene").length, n_edges: net.edges.length,
+    created: state.now.toISOString() };
+  const files = { edges: edgesTSV(net), nodes: nodesTSV(net), cyjs: cyjs(net, state.positions, netAttrs), terms: filteredTermsTSV(sel.pass, unionHeader(terms)) };
+  const v = verify({ terms, sel, opts, net, files });
+  const base = (state.netName || "enrichr_network").replace(/[^\w.-]+/g, "_");
+  const names = { cyjs: `${base}.cyjs`, edges: `${base}_edges.tsv`, nodes: `${base}_nodes.tsv`, terms: `${base}_filtered_terms.tsv`, style: "enrichr_bipartite_style.xml" };
+  const out = { cyjs: files.cyjs, edges: files.edges, nodes: files.nodes, terms: files.terms, style: STYLE_XML };
+  const hashes = Object.fromEntries(Object.entries(out).map(([k, s]) => [k, sha256(s)]));
+  const report = makeReport(state, sel, net, v, names, hashes, metricName);
+  return { ok: v.ok, verification: v, sel, net, files: out, names, report, reportName: `${base}_REPORT.txt` };
+}
+function unionHeader(terms) { const s = []; terms.forEach(t => Object.keys(t.meta).forEach(k => { if (!s.includes(k)) s.push(k); })); return s; }
+function makeReport(state, sel, net, v, names, hashes, metricName) {
+  const { terms, opts } = state;
+  const L = [];
+  L.push(`Enrichr → Cytoscape export report`, `Tool version: ${VERSION}`, `Created: ${state.now.toISOString()}`, ``);
+  L.push(`INPUT FILES`);
+  state.inputs.forEach(i => L.push(`  ${i.name}  ${i.size} bytes  ${i.rows} valid terms  sha256 ${i.sha256}`));
+  L.push(``, `SELECTION RULE`, `  Cutoff column: ${metricName}`, `  A term is kept when ${metricName} <= ${opts.cutoffText} (inclusive)`,
+    `  Minimum genes per term: ${opts.minGenes}`, `  Top-N limit: ${opts.topN || "none"}`, `  Libraries: ${[...opts.libs].join(", ")}`,
+    `  Gene nodes: ${opts.geneMode === "shared" ? "shared (one node per gene symbol)" : "one copy per term"}`,
+    `  Sort order: ${metricName} ascending, then Combined Score descending, then library and term name`,
+    `  Term colour: Combined Score on a log scale, log10(1 + max(CS, 0)), stretched from the lowest (pale) to the highest (dark red) exported term; stored in column color_scale_value. Terms without a Combined Score are grey.`,
+    `  Term size: number of overlapping genes. Gene colour/size: number of exported terms containing the gene.`);
+  if (sel.tie) L.push(`  NOTE: ${sel.tie}`);
+  const libs = new Set(sel.pass.map(t => t.lib));
+  if (libs.size > 1 && opts.metric === "adjP") L.push(`  NOTE: Enrichr adjusts P-values within each library. With ${libs.size} libraries the FDR is controlled per library, not across the combined set.`);
+  L.push(``, `RESULT`, `  Terms loaded: ${terms.length}`, `  Terms exported: ${sel.pass.length}`,
+    `  Gene nodes: ${net.nodes.filter(n => n.type === "gene").length}`, `  Unique gene symbols: ${net.geneTerms.size}`, `  Edges: ${net.edges.length}`);
+  const byReason = {}; sel.reasons.forEach((r, k) => { (byReason[r] = byReason[r] || []).push(k); });
+  L.push(``, `TERMS NOT EXPORTED (by reason)`);
+  Object.entries(byReason).forEach(([r, ks]) => { L.push(`  ${r}: ${ks.length}`); if (r !== "above cutoff" && r !== "library not selected") ks.slice(0, 200).forEach(k => L.push(`    - ${k}`)); });
+  if (!Object.keys(byReason).length) L.push(`  none`);
+  L.push(``, `ENRICHR COLUMNS CARRIED ONTO TERM NODES`);
+  net.mcols.forEach(c => L.push(`  ${c.src}${c.out !== c.src ? ` (as "${c.out}")` : ""}: ${c.kind}`));
+  L.push(``, `INPUT WARNINGS`);
+  let nw = 0;
+  state.fileIssues.forEach(fi => fi.issues.forEach(i => { nw++; L.push(`  [${i.level}] ${fi.file}: ${i.msg}`); i.items.slice(0, 50).forEach(x => L.push(`      ${x}`)); if (i.items.length > 50) L.push(`      … ${i.items.length - 50} more`); }));
+  if (!nw) L.push(`  none`);
+  L.push(``, `VERIFICATION (exports re-read and compared with the input)`, `  Result: ${v.ok ? "PASSED" : "FAILED"}`);
+  v.checks.forEach(c => L.push(`  ${v.fails.some(f => f.startsWith(c)) ? "FAIL" : "ok  "} ${c}`));
+  v.fails.forEach(f => L.push(`  ! ${f}`));
+  L.push(``, `OUTPUT FILES (sha256)`);
+  Object.entries(names).forEach(([k, n]) => L.push(`  ${n}  ${hashes[k]}`));
+  L.push(``, `HOW TO OPEN IN CYTOSCAPE`, `  File > Import > Network from File > ${names.cyjs}`, `  File > Import > Styles from File > ${names.style}, then choose style "Enrichr bipartite".`,
+    `  Note: Cytoscape reads every number in a .cyjs file as Double (decimal), including whole-number columns such as Rank.`,
+    `  If you need Integer column types, use the table route: import ${names.edges} as a network (new network collection), then ${names.nodes} as node table columns keyed on "name".`, ``);
+  return L.join("\n");
+}
+
+const API = { VERSION, parseEnrichr, parseTable, strictNum, mergeLoaded, select, metricOf, keyOf, metaColumns, buildNetwork,
+  edgesTSV, nodesTSV, cyjs, filteredTermsTSV, verify, sha256, crc32, zip, buildExport, STYLE_XML, readTSV, compareTerms };
+if (typeof module !== "undefined" && module.exports) module.exports = API; else root.E2C = API;
+})(typeof window !== "undefined" ? window : globalThis);
+
+</script>
+<script>
+"use strict";
+const E = window.E2C;
+const $ = id => document.getElementById(id);
+const state = { terms: [], excluded: new Set(), sortK: "adjP", sortAsc: true, net: null, inputs: [], fileIssues: [], hasAdj: true, cutText: "0.05", cut: 0.05 };
+$("ver").textContent = "v" + E.VERSION;
+
+/* ---------- loading ---------- */
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
+function issueHTML(i){
+  const lvl = { error: "Error", warn: "Check", info: "Note" }[i.level];
+  return `<div class="msg ${i.level === "info" ? "" : i.level}"><b class="lvl">${lvl}:</b> ${esc(i.msg)}${i.items.length ? `<details><summary>Show ${i.items.length}</summary><ul>${i.items.slice(0, 500).map(x => `<li>${esc(x)}</li>`).join("")}${i.items.length > 500 ? `<li>… ${i.items.length - 500} more (all listed in the report)</li>` : ""}</ul></details>` : ""}</div>`;
+}
+async function loadFiles(files){
+  for (const f of files){
+    let entry = { file: f.name, issues: [] };
+    try {
+      if (f.size > 200 * 1024 * 1024) throw new Error("File is larger than 200 MB; this is unlikely to be an Enrichr table.");
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      const res = E.parseEnrichr(bytes, f.name);
+      entry.issues = res.issues;
+      if (res.ok){
+        const m = E.mergeLoaded(state.terms, res.rows, f.name);
+        entry.issues = entry.issues.concat(m.issues);
+        state.terms.push(...m.added);
+        if (!res.mapping.adjP){ state.hasAdj = false; }
+        state.inputs.push({ name: f.name, size: f.size, sha256: E.sha256(bytes), rows: res.rows.length });
+        entry.summary = `✓ ${f.name}: ${m.added.length} terms loaded`;
+        entry.mapping = res.mapping;
+      } else entry.summary = `✗ ${f.name} was not loaded`;
+    } catch (e){ entry.issues.push({ level: "error", code: "exception", msg: e.message, items: [] }); entry.summary = `✗ ${f.name} was not loaded`; }
+    state.fileIssues.push(entry);
+  }
+  if (!state.hasAdj && state.terms.some(t => !isFinite(t.adjP))) $("metric").value = "p";
+  renderLoad(); refreshLibs(); update();
+}
+function renderLoad(){
+  $("loadMsg").innerHTML = state.fileIssues.map(e => {
+    const bad = e.summary.startsWith("✗");
+    const map = e.mapping ? `<div class="map">Columns used: Term = <b>${esc(e.mapping.term)}</b>, Genes = <b>${esc(e.mapping.genes)}</b>, P = <b>${esc(e.mapping.p || "—")}</b>, Adjusted P = <b>${esc(e.mapping.adjP || "—")}</b>${e.mapping.lib ? `, Library = <b>${esc(e.mapping.lib)}</b>` : ""}</div>` : "";
+    return `<div class="msg ${bad ? "error" : "ok"}"><b class="lvl">${esc(e.summary)}</b>${map}</div>` + e.issues.map(issueHTML).join("");
+  }).join("") + (state.fileIssues.length ? `<button id="clearAll" style="margin-top:8px">Clear all</button>` : "");
+  if ($("clearAll")) $("clearAll").onclick = () => { state.terms = []; state.excluded.clear(); state.inputs = []; state.fileIssues = []; state.hasAdj = true; renderLoad(); refreshLibs(); update(); };
+}
+function refreshLibs(){
+  const libs = [...new Set(state.terms.map(t => t.lib))];
+  const sel = $("libFilter"); const prevAll = [...sel.options].map(o => o.value); const prevSel = new Set([...sel.selectedOptions].map(o => o.value));
+  sel.innerHTML = libs.map(l => `<option value="${esc(l)}" ${!prevAll.includes(l) || prevSel.has(l) ? "selected" : ""}>${esc(l)}</option>`).join("");
+  sel.size = Math.min(Math.max(libs.length, 2), 6);
+}
+
+/* ---------- options ---------- */
+function opts(){
+  const minG = parseInt($("minGenes").value, 10), topN = parseInt($("topN").value, 10);
+  return { metric: $("metric").value, cutoff: state.cut, cutoffText: state.cutText,
+    minGenes: Number.isInteger(minG) && minG >= 1 ? minG : 1, topN: Number.isInteger(topN) && topN > 0 ? topN : 0,
+    libs: new Set([...$("libFilter").selectedOptions].map(o => o.value)), excluded: state.excluded, geneMode: $("geneMode").value };
+}
+function setCutText(txt, fromSlider){
+  const v = E.strictNum(txt);
+  if (!(v > 0 && v <= 1)){ $("cut").classList.add("invalid"); $("cutErr").textContent = "Enter a number between 0 and 1, e.g. 0.05 or 1e-3 (use a dot as the decimal mark). The previous cutoff is still in use."; return; }
+  $("cut").classList.remove("invalid"); $("cutErr").textContent = "";
+  state.cutText = String(txt).trim(); state.cut = v;
+  if (!fromSlider){ $("cut").value = state.cutText; $("cutSlider").value = Math.max(-10, Math.log10(v)); }
+  $("cutLbl").textContent = state.cutText;
+  update();
+}
+
+/* ---------- main update ---------- */
+let layoutTimer = null, current = null;
+function update(){
+  const o = opts();
+  const sel = E.select(state.terms, o);
+  const net = sel.pass.length ? E.buildNetwork(sel.pass, state.terms, o) : { nodes: [], edges: [], geneTerms: new Map(), mcols: [] };
+  current = { o, sel, net };
+  $("sTerms").textContent = sel.pass.length; $("sTotal").textContent = state.terms.length;
+  $("sGenes").textContent = net.geneTerms.size; $("sEdges").textContent = net.edges.length;
+  $("sShared").textContent = [...net.geneTerms.values()].filter(v => v.length > 1).length;
+  const msgs = [];
+  if (sel.tie) msgs.push(["warn", sel.tie]);
+  const capped = [...sel.reasons.values()].filter(r => r.startsWith("outside top")).length;
+  if (capped) msgs.push(["warn", `${capped} more terms pass the cutoff but were dropped by the top-N limit.`]);
+  const invalid = [...sel.reasons.values()].filter(r => r === "cutoff value missing/invalid").length;
+  if (invalid) msgs.push(["warn", `${invalid} term(s) have no valid ${o.metric === "p" ? "P-value" : "adjusted P-value"} and cannot pass. See the load messages.`]);
+  if (state.terms.length && !sel.pass.length) msgs.push(["error", "No terms pass. Loosen the cutoff or check the library selection."]);
+  const libs = new Set(sel.pass.map(t => t.lib));
+  if (libs.size > 1 && o.metric === "adjP") msgs.push(["warn", "Terms come from several libraries. Enrichr adjusts P-values within each library, so the FDR is controlled per library, not across the merged set."]);
+  if (o.metric === "p") msgs.push(["warn", "You are filtering on the raw P-value, which is not corrected for testing many terms."]);
+  if (net.nodes.length > 3000) msgs.push(["warn", `Large network (${net.nodes.length} nodes). The preview is skipped above 3000 nodes; exports work, but run a layout in Cytoscape.`]);
+  $("filterMsg").innerHTML = msgs.map(([l, m]) => `<div class="msg ${l}"><b class="lvl">${l === "error" ? "Error" : "Check"}:</b> ${esc(m)}</div>`).join("");
+  const has = sel.pass.length > 0;
+  ["exAll","exCyjs","exEdges","exNodes","exTerms","exReport"].forEach(id => $(id).disabled = !has);
+  $("verify").innerHTML = has ? `<small>Exports are re-read and checked against the input before every download.</small>` : "";
+  drawCurve(); drawBars(sel.pass); drawTable(); drawPresets();
+  clearTimeout(layoutTimer); layoutTimer = setTimeout(() => startLayout(net), 150);
+}
+
+/* ---------- exports ---------- */
+function runExport(){
+  const positions = state.net && state.net.nodes.length ? new Map(state.net.nodes.map(n => [n.name, n])) : null;
+  // only use positions if they cover every node in the current network
+  const o = opts();
+  const res = E.buildExport({ terms: state.terms, opts: o, inputs: state.inputs, fileIssues: state.fileIssues, positions,
+    netName: $("netName").value.trim() || "Enrichr network", now: new Date() });
+  if (res.error){ $("verify").innerHTML = `<div class="msg error"><b class="lvl">Error:</b> ${esc(res.error)}</div>`; return null; }
+  if (positions && !res.net.nodes.every(n => positions.has(n.name))) res.files.cyjs = E.cyjs(res.net, null, JSON.parse(res.files.cyjs).data);
+  const v = res.verification;
+  $("verify").innerHTML = `<div class="msg ${v.ok ? "ok" : "error"}"><b class="lvl">${v.ok ? `Verified: ${v.checks.length} of ${v.checks.length} checks passed` : "Verification FAILED: download blocked"}</b>
+    <details ${v.ok ? "" : "open"}><summary>Details</summary><ul>${v.checks.map(c => `<li class="${v.fails.some(f => f.startsWith(c)) ? "f" : ""}">${esc(c)}</li>`).join("")}${v.fails.map(f => `<li class="f">${esc(f)}</li>`).join("")}</ul></details></div>`;
+  return v.ok ? res : null;
+}
+function download(name, data, type){
+  const blob = new Blob([data], { type: type || "text/plain" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+function busy(fn){ $("verify").innerHTML = `<div class="msg"><b class="lvl">Building and verifying exports…</b> Large networks can take several seconds.</div>`; setTimeout(fn, 30); }
+$("exAll").onclick = () => busy(() => { const r = runExport(); if (!r) return;
+  const base = r.reportName.replace(/_REPORT\.txt$/, "");
+  const z = E.zip([{ name: r.names.cyjs, data: r.files.cyjs }, { name: r.names.style, data: r.files.style }, { name: r.names.edges, data: r.files.edges },
+    { name: r.names.nodes, data: r.files.nodes }, { name: r.names.terms, data: r.files.terms }, { name: r.reportName, data: r.report }]);
+  download(base + ".zip", z, "application/zip"); });
+$("exCyjs").onclick = () => busy(() => { const r = runExport(); if (r) download(r.names.cyjs, r.files.cyjs, "application/json"); });
+$("exEdges").onclick = () => busy(() => { const r = runExport(); if (r) download(r.names.edges, r.files.edges, "text/tab-separated-values"); });
+$("exNodes").onclick = () => busy(() => { const r = runExport(); if (r) download(r.names.nodes, r.files.nodes, "text/tab-separated-values"); });
+$("exTerms").onclick = () => busy(() => { const r = runExport(); if (r) download(r.names.terms, r.files.terms, "text/tab-separated-values"); });
+$("exReport").onclick = () => busy(() => { const r = runExport(); if (r) download(r.reportName, r.report, "text/plain"); });
+$("exStyle").onclick = () => download("enrichr_bipartite_style.xml", E.STYLE_XML, "application/xml");
+
+/* ---------- presets & charts ---------- */
+function fmtP(v){ if (!isFinite(v)) return "—"; if (v === 0) return "0"; return v < 0.001 ? v.toExponential(2) : String(+v.toPrecision(3)); }
+function eligible(o){ return state.terms.filter(t => o.libs.has(t.lib) && t.n >= o.minGenes && !state.excluded.has(E.keyOf(t))); }
+function drawPresets(){
+  const o = opts(), el = eligible(o);
+  $("presets").innerHTML = ["0.001","0.01","0.05","0.1","0.25"].map(p => {
+    const n = el.filter(t => E.metricOf(t, o.metric) <= +p).length;
+    return `<button data-p="${p}" class="${state.cut === +p ? "on" : ""}">≤ ${p} (${n})</button>`;
+  }).join("");
+  $("presets").querySelectorAll("button").forEach(b => b.onclick = () => setCutText(b.dataset.p));
+}
+function drawCurve(){
+  const svg = $("curve"); const W = 520, H = 260, L = 44, R = 12, T = 12, B = 34;
+  const o = opts();
+  const vals = eligible(o).map(t => E.metricOf(t, o.metric)).filter(isFinite).sort((a,b) => a-b);
+  if (!vals.length){ svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle">Load a file to see the curve</text>`; return; }
+  const lo = Math.max(-12, Math.floor(Math.log10(Math.max(vals[0], 1e-300)))), hi = 0;
+  const x = v => L + (Math.min(hi, Math.max(lo, Math.log10(Math.max(v,1e-300)))) - lo) / (hi - lo || 1) * (W - L - R);
+  const y = n => H - B - n / vals.length * (H - T - B);
+  let d = `M${x(10**lo)},${y(0)}`; vals.forEach((v,i) => { d += `H${x(v)}V${y(i+1)}`; }); d += `H${x(1)}`;
+  let g = `<line class="axis" x1="${L}" y1="${H-B}" x2="${W-R}" y2="${H-B}"/><line class="axis" x1="${L}" y1="${T}" x2="${L}" y2="${H-B}"/>`;
+  const step = Math.max(1, Math.ceil((hi - lo) / 8));
+  for (let e = lo; e <= hi; e += step) g += `<text x="${x(10**e)}" y="${H-B+14}" text-anchor="middle">1e${e}</text><line class="axis" x1="${x(10**e)}" y1="${H-B}" x2="${x(10**e)}" y2="${H-B+3}"/>`;
+  [0, .5, 1].forEach(f => { const n = Math.round(vals.length * f); g += `<text x="${L-6}" y="${y(n)+4}" text-anchor="end">${n}</text>`; });
+  g += `<text x="${(W+L)/2}" y="${H-4}" text-anchor="middle">${o.metric === "adjP" ? "Adjusted P-value" : "P-value"} cutoff (log scale)</text>`;
+  g += `<path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
+  const nPass = vals.filter(v => v <= state.cut).length, cx = x(state.cut);
+  g += `<line x1="${cx}" y1="${T}" x2="${cx}" y2="${H-B}" stroke="var(--term)" stroke-dasharray="4 3" stroke-width="1.5"/>`;
+  g += `<text x="${cx + (cx > W - 140 ? -6 : 6)}" y="${T+12}" text-anchor="${cx > W - 140 ? "end" : "start"}" style="fill:var(--ink);font-weight:600">${nPass} terms ≤ ${esc(state.cutText)}</text>`;
+  svg.innerHTML = g;
+}
+function drawBars(pass){
+  const svg = $("bars"); const W = 520, top = pass.slice(0, 15), m = $("metric").value;
+  if (!top.length){ svg.setAttribute("viewBox", `0 0 ${W} 120`); svg.innerHTML = `<text x="${W/2}" y="60" text-anchor="middle">No passing terms</text>`; return; }
+  const rowH = 17, H = 20 + top.length * rowH; svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const v = top.map(t => -Math.log10(Math.max(E.metricOf(t, m),1e-300))); const mx = Math.max(...v);
+  const L = 230, R = 40; let g = "";
+  top.forEach((t,i) => {
+    const w = mx > 0 ? v[i] / mx * (W - L - R) : 0, yy = 8 + i * rowH;
+    const name = t.term.length > 38 ? t.term.slice(0, 36) + "…" : t.term;
+    g += `<text x="${L-6}" y="${yy+11}" text-anchor="end"><title>${esc(t.term)}</title>${esc(name)}</text>`;
+    g += `<rect x="${L}" y="${yy+2}" width="${Math.max(1,w)}" height="${rowH-5}" rx="2" fill="var(--term)"><title>${esc(t.term)}: ${fmtP(E.metricOf(t, m))}</title></rect>`;
+    g += `<text x="${L+w+4}" y="${yy+11}">${t.n}</text>`;
+  });
+  svg.innerHTML = g;
+}
+
+/* ---------- table ---------- */
+function drawTable(){
+  const q = $("search").value.trim().toLowerCase(), sel = current.sel;
+  const passKeys = new Set(sel.pass.map(E.keyOf));
+  let rows = state.terms;
+  if ($("onlyPass").checked) rows = rows.filter(t => passKeys.has(E.keyOf(t)) || state.excluded.has(E.keyOf(t)));
+  if (q) rows = rows.filter(t => t.term.toLowerCase().includes(q) || t.genes.some(g => g.toLowerCase().includes(q)));
+  const k = state.sortK, dir = state.sortAsc ? 1 : -1;
+  const val = (t) => { const v = t[k]; return typeof v === "number" && !isFinite(v) ? Infinity : v; };
+  rows = [...rows].sort((a,b) => { const x = val(a), y = val(b); return (typeof x === "string" ? x.localeCompare(y) : (x - y)) * dir; });
+  const shown = rows.slice(0, 500);
+  $("tbody").innerHTML = shown.map(t => { const key = E.keyOf(t), ps = passKeys.has(key);
+    return `<tr class="${ps ? "" : "fail"}">
+    <td><input type="checkbox" data-key="${esc(key)}" ${state.excluded.has(key) ? "" : "checked"} aria-label="Use ${esc(t.term)}"></td>
+    <td>${esc(t.term)}</td><td>${esc(t.lib)}</td>
+    <td class="num">${fmtP(t.adjP)}</td><td class="num">${fmtP(t.p)}</td>
+    <td class="num">${t.n}</td><td class="num">${isFinite(t.cs) ? t.cs.toFixed(1) : ""}</td>
+    <td>${ps ? "exported" : esc(sel.reasons.get(key) || "")}</td>
+    <td class="genes">${esc(t.genes.join(", "))}</td></tr>`; }).join("") +
+    (rows.length > 500 ? `<tr><td colspan="9" class="muted">Showing 500 of ${rows.length}. Use search to narrow.</td></tr>` : "");
+  $("tbody").querySelectorAll("input[type=checkbox]").forEach(cb => cb.onchange = () => {
+    if (cb.checked) state.excluded.delete(cb.dataset.key); else state.excluded.add(cb.dataset.key);
+    update();
+  });
+}
+
+/* ---------- force layout + canvas preview ---------- */
+const cv = $("net"), ctx = cv.getContext("2d");
+let view = { x: 0, y: 0, k: 1 }, sim = null, rafId = null, userView = false, dragging = null, panning = null;
+function startLayout(net){
+  cancelAnimationFrame(rafId);
+  if (net.nodes.length > 3000){ state.net = null; $("netInfo").textContent = `${net.nodes.length} nodes: preview skipped`; draw(); return; }
+  const old = state.net ? new Map(state.net.nodes.map(n => [n.name, n])) : new Map();
+  const N = net.nodes.map((n, i) => {
+    const o = old.get(n.name), a = i * 2.39996, r = 20 * Math.sqrt(i + 1);
+    return { name: n.name, label: n.label, type: n.type, node_size: n.node_size, node_color: n.node_color, x: o ? o.x : r * Math.cos(a), y: o ? o.y : r * Math.sin(a), vx: 0, vy: 0, fixed: false };
+  });
+  const idx = new Map(N.map((n,i) => [n.name, i]));
+  const Ed = net.edges.map(e => [idx.get(e.source), idx.get(e.target)]);
+  state.net = { nodes: N, edges: Ed };
+  sim = { alpha: 1, iter: 0 }; userView = false;
+  $("netInfo").textContent = `${N.length} nodes, ${Ed.length} edges`;
+  fitView(); tick();
+}
+function stepSim(){
+  const { nodes: N, edges: Ed } = state.net, n = N.length; if (!n) return;
+  const rep = 4000 * sim.alpha + 300, spring = 0.03, len = 70;
+  if (n <= 1200){
+    for (let i = 0; i < n; i++){ const a = N[i];
+      for (let j = i + 1; j < n; j++){ const b = N[j];
+        let dx = a.x - b.x, dy = a.y - b.y; const d2 = dx*dx + dy*dy + 0.01;
+        if (d2 > 640000) continue;
+        const f = rep / d2; dx *= f; dy *= f; a.vx += dx; a.vy += dy; b.vx -= dx; b.vy -= dy; } }
+  } else {
+    const cell = 120, grid = new Map();
+    N.forEach((a,i) => { const k = Math.floor(a.x/cell) + "," + Math.floor(a.y/cell); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); });
+    N.forEach((a,i) => { const gx = Math.floor(a.x/cell), gy = Math.floor(a.y/cell);
+      for (let ox=-1; ox<=1; ox++) for (let oy=-1; oy<=1; oy++){ const Lc = grid.get((gx+ox)+","+(gy+oy)); if (!Lc) continue;
+        for (const j of Lc){ if (j <= i) continue; const b = N[j]; let dx=a.x-b.x, dy=a.y-b.y; const d2=dx*dx+dy*dy+0.01, f=rep/d2; dx*=f; dy*=f; a.vx+=dx; a.vy+=dy; b.vx-=dx; b.vy-=dy; } } });
+  }
+  for (const [s, t] of Ed){ const a = N[s], b = N[t];
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx*dx + dy*dy) + 0.01, f = spring * (d - len) / d;
+    a.vx += dx*f; a.vy += dy*f; b.vx -= dx*f; b.vy -= dy*f; }
+  for (const a of N){ a.vx -= a.x * 0.002; a.vy -= a.y * 0.002;
+    if (a.fixed){ a.vx = a.vy = 0; continue; }
+    const v = Math.hypot(a.vx, a.vy), cap = 30 * sim.alpha + 1; if (v > cap){ a.vx *= cap/v; a.vy *= cap/v; }
+    a.x += a.vx; a.y += a.vy; a.vx *= 0.5; a.vy *= 0.5; }
+  sim.alpha = Math.max(0.02, sim.alpha * 0.985); sim.iter++;
+}
+function tick(){
+  if (!state.net) return;
+  const n = state.net.nodes.length, per = n > 800 ? 1 : n > 300 ? 2 : 4;
+  for (let i = 0; i < per; i++) stepSim();
+  if (sim.iter % 10 === 0 && !userView) fitView();
+  draw();
+  if (sim.iter < 400 || dragging) rafId = requestAnimationFrame(tick);
+}
+function fitView(){
+  const N = state.net ? state.net.nodes : []; if (!N.length) return;
+  const r = cv.getBoundingClientRect();
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  N.forEach(n => { x0 = Math.min(x0, n.x); x1 = Math.max(x1, n.x); y0 = Math.min(y0, n.y); y1 = Math.max(y1, n.y); });
+  const k = Math.min(r.width / (x1 - x0 + 120), r.height / (y1 - y0 + 120), 2.5);
+  view = { k, x: r.width/2 - k*(x0+x1)/2, y: r.height/2 - k*(y0+y1)/2 };
+}
+function css(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+function draw(){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  if (cv.width !== Math.round(r.width*dpr) || cv.height !== Math.round(r.height*dpr)){ cv.width = Math.round(r.width*dpr); cv.height = Math.round(r.height*dpr); }
+  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,r.width,r.height);
+  const { nodes: N, edges: Ed } = state.net || { nodes: [], edges: [] };
+  if (!N.length){ ctx.fillStyle = css("--muted"); ctx.font = "13px system-ui"; ctx.textAlign = "center"; ctx.fillText(state.terms.length ? "Nothing to preview" : "Network preview appears here", r.width/2, r.height/2); return; }
+  ctx.save(); ctx.translate(view.x, view.y); ctx.scale(view.k, view.k);
+  ctx.strokeStyle = css("--line"); ctx.lineWidth = 1 / view.k * 1.2; ctx.beginPath();
+  for (const [s,t] of Ed){ ctx.moveTo(N[s].x, N[s].y); ctx.lineTo(N[t].x, N[t].y); } ctx.stroke();
+  const showG = $("showGeneLabels").checked && view.k > 0.3, ink = css("--ink");
+  for (const n of N){ const s = n.node_size / 3.2; ctx.fillStyle = n.node_color;
+    if (n.type === "term") ctx.fillRect(n.x - s, n.y - s*0.7, 2*s, 1.4*s); else { ctx.beginPath(); ctx.arc(n.x, n.y, s, 0, 6.2832); ctx.fill(); } }
+  ctx.textAlign = "center"; ctx.fillStyle = ink;
+  for (const n of N){
+    if (n.type === "gene" && !showG) continue;
+    const fs = (n.type === "term" ? 12 : 9) / Math.max(view.k, 0.6);
+    ctx.font = `${n.type === "term" ? "600 " : ""}${fs}px system-ui`;
+    const lab = n.type === "term" && n.label.length > 34 ? n.label.slice(0, 32) + "…" : n.label;
+    ctx.fillText(lab, n.x, n.y - n.node_size/3.2 - 3/view.k);
+  }
+  ctx.restore();
+}
+function toWorld(ev){ const r = cv.getBoundingClientRect(); return { x: (ev.clientX - r.left - view.x)/view.k, y: (ev.clientY - r.top - view.y)/view.k }; }
+cv.addEventListener("pointerdown", ev => {
+  if (!state.net) return; const p = toWorld(ev); let best = null, bd = Infinity;
+  for (const n of state.net.nodes){ const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd){ bd = d; best = n; } }
+  cv.setPointerCapture(ev.pointerId);
+  if (best && bd < best.node_size/3.2 + 6/view.k){ dragging = best; best.fixed = true; sim.iter = Math.min(sim.iter, 330); cancelAnimationFrame(rafId); tick(); }
+  else panning = { x: ev.clientX - view.x, y: ev.clientY - view.y };
+});
+cv.addEventListener("pointermove", ev => {
+  if (dragging){ const p = toWorld(ev); dragging.x = p.x; dragging.y = p.y; draw(); }
+  else if (panning){ userView = true; view.x = ev.clientX - panning.x; view.y = ev.clientY - panning.y; draw(); }
+});
+cv.addEventListener("pointerup", () => { if (dragging) dragging.fixed = false; dragging = null; panning = null; });
+cv.addEventListener("wheel", ev => { ev.preventDefault(); userView = true; const r = cv.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
+  const f = Math.exp(-ev.deltaY * 0.0015); view.x = mx - (mx - view.x)*f; view.y = my - (my - view.y)*f; view.k *= f; draw(); }, { passive: false });
+window.addEventListener("resize", () => draw());
+
+/* ---------- wiring ---------- */
+const drop = $("drop");
+drop.onclick = () => $("file").click();
+drop.onkeydown = e => { if (e.key === "Enter" || e.key === " ") $("file").click(); };
+$("file").onchange = e => { loadFiles([...e.target.files]); e.target.value = ""; };
+["dragenter","dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => loadFiles([...e.dataTransfer.files]));
+$("cutSlider").oninput = e => { const v = 10 ** parseFloat(e.target.value); const txt = String(+v.toPrecision(2)); $("cut").value = txt; setCutText(txt, true); };
+$("cut").onchange = e => setCutText(e.target.value);
+$("cut").onkeydown = e => { if (e.key === "Enter") setCutText(e.target.value); };
+["metric","minGenes","topN","libFilter"].forEach(id => $(id).onchange = update);
+$("geneMode").onchange = () => { state.net = null; update(); };
+$("search").oninput = drawTable; $("onlyPass").onchange = drawTable;
+$("showGeneLabels").onchange = draw;
+$("relayout").onclick = () => { state.net = null; startLayout(current.net); };
+document.querySelectorAll("th[data-k]").forEach(th => th.onclick = () => {
+  const k = th.dataset.k; if (state.sortK === k) state.sortAsc = !state.sortAsc; else { state.sortK = k; state.sortAsc = k !== "cs" && k !== "n"; } drawTable(); });
+$("cutLbl").textContent = state.cutText;
+update();
+</script>
+</body>
+</html>
