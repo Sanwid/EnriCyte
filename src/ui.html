@@ -178,7 +178,7 @@ code{background:var(--bg);padding:1px 4px;border-radius:4px}
     </div>
     <canvas id="net"></canvas>
     <div class="legend">
-      <span><span class="sq" style="background:var(--term)"></span>Term (size = genes, darker = higher Combined Score, log scale; grey = no score)</span>
+      <span>Term colour = Combined Score: <span id="csMin"></span> <span style="display:inline-block;width:70px;height:10px;vertical-align:middle;background:linear-gradient(90deg,#f6c9a8,#b8361a)"></span> <span id="csMax"></span> (linear; grey = no score). Size = genes.</span>
       <span><span class="dot" style="background:var(--gene)"></span>Gene (darker = shared by more terms)</span>
       <span>Drag nodes, scroll to zoom, drag background to pan.</span>
     </div>
@@ -297,6 +297,8 @@ function update(){
   const has = sel.pass.length > 0;
   ["exAll","exCyjs","exEdges","exNodes","exTerms","exReport"].forEach(id => $(id).disabled = !has);
   $("verify").innerHTML = has ? `<small>Exports are re-read and checked against the input before every download.</small>` : "";
+  const csv = sel.pass.map(t => t.cs).filter(isFinite);
+  $("csMin").textContent = csv.length ? fmtNum(Math.min(...csv)) : "–"; $("csMax").textContent = csv.length ? fmtNum(Math.max(...csv)) : "–";
   drawCurve(); drawBars(sel.pass); drawTable(); drawPresets();
   clearTimeout(layoutTimer); layoutTimer = setTimeout(() => startLayout(net), 150);
 }
@@ -334,6 +336,7 @@ $("exReport").onclick = () => busy(() => { const r = runExport(); if (r) downloa
 $("exStyle").onclick = () => download("enrichr_bipartite_style.xml", E.STYLE_XML, "application/xml");
 
 /* ---------- presets & charts ---------- */
+function fmtNum(v){ return Math.abs(v) >= 100 ? v.toFixed(0) : String(+v.toPrecision(3)); }
 function fmtP(v){ if (!isFinite(v)) return "—"; if (v === 0) return "0"; return v < 0.001 ? v.toExponential(2) : String(+v.toPrecision(3)); }
 function eligible(o){ return state.terms.filter(t => o.libs.has(t.lib) && t.n >= o.minGenes && !state.excluded.has(E.keyOf(t))); }
 function drawPresets(){

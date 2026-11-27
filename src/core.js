@@ -268,7 +268,7 @@ const keyOf = t => t.lib + "::" + t.term;
 /* ================= meta columns ================= */
 const RESERVED = new Set(["id", "name", "shared_name", "selected", "suid", "label", "type", "gene_symbol", "library", "adj_p_value", "p_value",
   "neg_log10_metric", "combined_score", "odds_ratio", "overlap_k", "term_set_size", "gene_ratio", "n_genes", "n_terms", "degree", "terms",
-  "node_size", "node_color", "color_scale_value", "label_size", "shape", "source_file", "source_line"]);
+  "node_size", "node_color", "label_size", "shape", "source_file", "source_line"]);
 function metaColumns(terms) {
   const order = [], seen = new Set();
   terms.forEach(t => Object.keys(t.meta).forEach(k => { if (!seen.has(k)) { seen.add(k); order.push(k); } }));
@@ -306,10 +306,9 @@ function buildNetwork(pass, allTerms, o) {
   const geneTerms = new Map();
   pass.forEach(t => t.genes.forEach(g => { if (!geneTerms.has(g)) geneTerms.set(g, []); geneTerms.get(g).push(t.term); }));
   const sig = pass.map(t => -Math.log10(Math.max(metricOf(t, o.metric), 1e-300)));
-  // Term colour = Combined Score on a log scale: log10(1 + max(CS, 0)), min–max scaled over the exported terms.
-  // Combined Score is heavily right-skewed, so a linear scale would leave almost every term pale.
-  const csLog = pass.map(t => isFinite(t.cs) ? Math.log10(1 + Math.max(t.cs, 0)) : NaN);
-  const fin = csLog.filter(isFinite);
+  // Term colour = Combined Score, linear on the actual value, from the lowest (pale) to the highest (dark red) exported term.
+  const csVal = pass.map(t => isFinite(t.cs) ? t.cs : NaN);
+  const fin = csVal.filter(isFinite);
   const cMin = fin.reduce((a, b) => Math.min(a, b), Infinity), cMax = fin.reduce((a, b) => Math.max(a, b), -Infinity);
   const maxN = pass.reduce((a, t) => Math.max(a, t.n), 1);
   let maxDeg = 1; geneTerms.forEach(v => { if (v.length > maxDeg) maxDeg = v.length; });
@@ -320,7 +319,7 @@ function buildNetwork(pass, allTerms, o) {
     let id = nameCount[t.term] > 1 ? `${t.term} [${t.lib}]` : t.term;
     while (taken.has(id)) id += " (term)";
     taken.add(id); termId.set(keyOf(t), id);
-    const s = !isFinite(csLog[i]) ? null : cMax > cMin ? (csLog[i] - cMin) / (cMax - cMin) : 1;
+    const s = !isFinite(csVal[i]) ? null : cMax > cMin ? (csVal[i] - cMin) / (cMax - cMin) : 1;
     nodes.set(id, {
       name: id, label: t.term, type: "term", library: t.lib,
       adj_p_value: isFinite(t.adjP) ? t.adjP : null, p_value: isFinite(t.p) ? t.p : null, neg_log10_metric: sig[i],
@@ -328,7 +327,7 @@ function buildNetwork(pass, allTerms, o) {
       ...overlapParts(t.overlap), n_genes: t.n, degree: t.n,
       source_file: t.file, source_line: t.line,
       node_size: Math.round((35 + 45 * Math.sqrt(t.n / maxN)) * 10) / 10,
-      node_color: s === null ? "#BDBDBD" : mix("#f6c9a8", "#b8361a", s), color_scale_value: isFinite(csLog[i]) ? csLog[i] : null, label_size: 14, shape: "ROUND_RECTANGLE",
+      node_color: s === null ? "#BDBDBD" : mix("#f6c9a8", "#b8361a", s), label_size: 14, shape: "ROUND_RECTANGLE",
       ...Object.fromEntries(mcols.map(c => [c.out, metaValue(t.meta[c.src], c.kind)])),
     });
   });
@@ -358,8 +357,8 @@ function buildNetwork(pass, allTerms, o) {
 /* ================= exports ================= */
 const EDGE_COLS = ["source", "target", "interaction", "term", "gene", "library", "adj_p_value", "p_value", "combined_score", "odds_ratio"];
 const NODE_BASE = ["name", "label", "type", "gene_symbol", "library", "adj_p_value", "p_value", "neg_log10_metric", "combined_score", "odds_ratio",
-  "overlap_k", "term_set_size", "gene_ratio", "n_genes", "n_terms", "degree", "terms", "source_file", "source_line", "node_size", "node_color", "color_scale_value", "label_size", "shape"];
-const BASE_FLOAT = ["adj_p_value", "p_value", "neg_log10_metric", "combined_score", "odds_ratio", "gene_ratio", "node_size", "color_scale_value"];
+  "overlap_k", "term_set_size", "gene_ratio", "n_genes", "n_terms", "degree", "terms", "source_file", "source_line", "node_size", "node_color", "label_size", "shape"];
+const BASE_FLOAT = ["adj_p_value", "p_value", "neg_log10_metric", "combined_score", "odds_ratio", "gene_ratio", "node_size"];
 const nodeCols = net => NODE_BASE.concat(net.mcols.map(c => c.out));
 const isNull = v => v === null || v === undefined || (typeof v === "number" && !isFinite(v));
 function cell(v) { return isNull(v) ? "" : String(v).replace(/[\t\r\n]+/g, " "); }
@@ -591,6 +590,12 @@ function buildExport(state) {
   const report = makeReport(state, sel, net, v, names, hashes, metricName);
   return { ok: v.ok, verification: v, sel, net, files: out, names, report, reportName: `${base}_REPORT.txt` };
 }
+function colourRange(pass) {
+  const v = pass.map(t => t.cs).filter(isFinite);
+  if (!v.length) return "no Combined Score values";
+  const lo = v.reduce((a, b) => Math.min(a, b)), hi = v.reduce((a, b) => Math.max(a, b));
+  return `palest (#f6c9a8) = ${lo}, darkest (#b8361a) = ${hi}`;
+}
 function unionHeader(terms) { const s = []; terms.forEach(t => Object.keys(t.meta).forEach(k => { if (!s.includes(k)) s.push(k); })); return s; }
 function makeReport(state, sel, net, v, names, hashes, metricName) {
   const { terms, opts } = state;
@@ -602,7 +607,7 @@ function makeReport(state, sel, net, v, names, hashes, metricName) {
     `  Minimum genes per term: ${opts.minGenes}`, `  Top-N limit: ${opts.topN || "none"}`, `  Libraries: ${[...opts.libs].join(", ")}`,
     `  Gene nodes: ${opts.geneMode === "shared" ? "shared (one node per gene symbol)" : "one copy per term"}`,
     `  Sort order: ${metricName} ascending, then Combined Score descending, then library and term name`,
-    `  Term colour: Combined Score on a log scale, log10(1 + max(CS, 0)), stretched from the lowest (pale) to the highest (dark red) exported term; stored in column color_scale_value. Terms without a Combined Score are grey.`,
+    `  Term colour: actual Combined Score, linear scale: ${colourRange(sel.pass)}. Terms without a Combined Score are grey.`,
     `  Term size: number of overlapping genes. Gene colour/size: number of exported terms containing the gene.`);
   if (sel.tie) L.push(`  NOTE: ${sel.tie}`);
   const libs = new Set(sel.pass.map(t => t.lib));
@@ -630,7 +635,7 @@ function makeReport(state, sel, net, v, names, hashes, metricName) {
   return L.join("\n");
 }
 
-const API = { VERSION, parseEnrichr, parseTable, strictNum, mergeLoaded, select, metricOf, keyOf, metaColumns, buildNetwork,
+const API = { VERSION, colourRange, parseEnrichr, parseTable, strictNum, mergeLoaded, select, metricOf, keyOf, metaColumns, buildNetwork,
   edgesTSV, nodesTSV, cyjs, filteredTermsTSV, verify, sha256, crc32, zip, buildExport, STYLE_XML, readTSV, compareTerms };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.E2C = API;
 })(typeof window !== "undefined" ? window : globalThis);

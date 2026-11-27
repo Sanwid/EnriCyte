@@ -37,7 +37,9 @@ Cytoscape reads every number in a `.cyjs` file as Double, so whole-number column
 
 ### Colours
 
-Term colour follows **Combined Score** on a log scale, `log10(1 + max(CS, 0))`. The scale is stretched from the lowest exported term (pale) to the highest (dark red). Combined Score is heavily right-skewed, so a linear scale would leave almost every term pale. The scaled value is stored in the `color_scale_value` column, so you can remap it in Cytoscape. Terms without a Combined Score are grey. Term size is the number of overlapping genes.
+Term colour follows the **actual Combined Score** on a linear scale. The lowest exported term is palest (`#f6c9a8`) and the highest is darkest (`#b8361a`). The legend and `_REPORT.txt` state the exact values at both ends. Terms without a Combined Score are grey. Term size is the number of overlapping genes.
+
+Combined Score is usually right-skewed, so a few very high terms can make the rest look similar. The raw `combined_score` column is on every term node if you want to remap it in Cytoscape.
 
 ### What the zip contains
 
