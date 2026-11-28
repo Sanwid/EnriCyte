@@ -1,5 +1,7 @@
 # EnriCyte (Enrichr to Cytoscape)
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24628834.svg)](https://doi.org/10.5281/zenodo.24628834)
+
 EnriCyte is a single-file, offline browser tool (plus a Cytoscape app) that turns Enrichr enrichment results into a term–gene network you can open directly in Cytoscape.
 
 - Pathway/term nodes are linked to their overlapping genes, making a bipartite network. Cytoscape has no true sub-nodes, so genes are separate nodes connected to each term.
@@ -137,6 +139,12 @@ Edit `src/core.js` (all logic, no DOM) and `src/ui.html`. Then run `python3 src/
 ## License and citation
 
 MIT License, copyright (c) 2026 Sai Sanwid Pradhan. See [LICENSE](LICENSE). To cite this software, use [CITATION.cff](CITATION.cff) (GitHub shows a "Cite this repository" button). Releases are archived on Zenodo using [.zenodo.json](.zenodo.json).
+
+Please cite:
+
+> Pradhan, S. S. (2026). *EnriCyte: Enrichr to Cytoscape* (Version 1.0.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24628834
+
+This DOI always resolves to the latest version. Zenodo lists a separate DOI for each release.
 
 ## AI assistance
 
