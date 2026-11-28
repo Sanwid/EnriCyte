@@ -25,11 +25,13 @@ Use EnrichmentMap when you want gene-set similarity networks and clustering of t
 2. In Cytoscape: *Apps → EnriCyte → Import Enrichr results…*
 3. Add one or more files, pick the cutoff and click *Create network*.
 
-**Resources:** source code https://github.com/Sanwid/EnriCyte · offline web version: `enricyte.html` in the same repository · bug reports: GitHub Issues.
+**Resources:** source code https://github.com/Sanwid/EnriCyte · offline web version: `enricyte.html` in the same repository · bug reports: GitHub Issues · cite: https://doi.org/10.5281/zenodo.24628834
 
 **Works with:** Cytoscape 3.10 and later (3.x).
 
 **Author:** Sai Sanwid Pradhan
+
+**Citation:** Pradhan, S. S. (2026). EnriCyte: Enrichr to Cytoscape. Zenodo. https://doi.org/10.5281/zenodo.24628834
 
 **AI assistance:** EnriCyte was developed with the assistance of Claude, Anthropic's AI model. It is tested against genuine Enrichr and gseapy exports.
 
@@ -39,7 +41,7 @@ Use EnrichmentMap when you want gene-set similarity networks and clustering of t
 - [ ] **Test in Cytoscape 3.10.x.** Use *Apps → App Manager → Install from File*, then import each file in `tests/real_data` once.
 - [ ] **Screenshots (3–4).** (1) The import dialog with a real KEGG file loaded, showing the cutoff counts. (2) The resulting network after the layout. (3) The node table showing `degree_centrality` and the Enrichr columns. (4) Optional: a zoom on a hub gene.
 - [ ] **Icon.** A simple square PNG, such as a rectangle linked to small circles in the term/gene colours.
-- [ ] **Release on GitHub.** Tag `v1.0.0` and attach `enricyte-1.0.0.jar`, so the source and the binary match.
+- [x] **Release on GitHub.** Tag `v1.0.0` and attach `enricyte-1.0.0.jar`, so the source and the binary match.
 - [ ] **Tutorial page.** The README's *Use* section with a sample file (`examples/`) is enough to start.
 
 ## How submission works
