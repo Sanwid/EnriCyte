@@ -43,3 +43,7 @@ The Cytoscape API comes from Cytoscape's Maven repository (`nrnb-nexus.ucsd.edu`
 - `CoreUnitTest`: column typing, reserved column names, refused file types, Excel date detection, and speed on 6000 terms.
 
 These tests cover reading, filtering and the network model. The Cytoscape-facing part (menu, dialog, style, layout) is checked by hand in Cytoscape.
+
+## AI assistance
+
+EnriCyte was developed with the assistance of Claude, Anthropic's AI model. The tests above check it against genuine Enrichr and gseapy exports.

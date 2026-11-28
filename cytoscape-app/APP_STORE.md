@@ -31,6 +31,8 @@ Use EnrichmentMap when you want gene-set similarity networks and clustering of t
 
 **Author:** Sai Sanwid Pradhan
 
+**AI assistance:** EnriCyte was developed with the assistance of Claude, Anthropic's AI model. It is tested against genuine Enrichr and gseapy exports.
+
 ## Before submitting
 
 - [x] **License.** MIT (`LICENSE` at the repository root). Add the link https://github.com/Sanwid/EnriCyte/blob/main/LICENSE on the app page.
