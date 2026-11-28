@@ -29,6 +29,8 @@ Use EnrichmentMap when you want gene-set similarity networks and clustering of t
 
 **Works with:** Cytoscape 3.10 and later (3.x).
 
+**Author:** Sai Sanwid Pradhan
+
 ## Before submitting
 
 - [x] **License.** MIT (`LICENSE` at the repository root). Add the link https://github.com/Sanwid/enrichr-to-cytoscape/blob/main/LICENSE on the app page.
