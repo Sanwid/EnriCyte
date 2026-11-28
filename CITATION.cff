@@ -7,7 +7,8 @@ abstract: >-
   inclusive FDR cutoff, input checks for Excel-damaged files and automatic styling.
 type: software
 authors:
-  - name: "Sanwid"
+  - given-names: "Sai Sanwid"
+    family-names: "Pradhan"
 license: MIT
 repository-code: "https://github.com/Sanwid/enrichr-to-cytoscape"
 url: "https://github.com/Sanwid/enrichr-to-cytoscape"

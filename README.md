@@ -136,7 +136,7 @@ Edit `src/core.js` (all logic, no DOM) and `src/ui.html`. Then run `python3 src/
 
 ## License and citation
 
-MIT License. See [LICENSE](LICENSE). To cite this software, use [CITATION.cff](CITATION.cff) (GitHub shows a "Cite this repository" button). Releases are archived on Zenodo using [.zenodo.json](.zenodo.json).
+MIT License, copyright (c) 2026 Sai Sanwid Pradhan. See [LICENSE](LICENSE). To cite this software, use [CITATION.cff](CITATION.cff) (GitHub shows a "Cite this repository" button). Releases are archived on Zenodo using [.zenodo.json](.zenodo.json).
 
 ## AI assistance
 

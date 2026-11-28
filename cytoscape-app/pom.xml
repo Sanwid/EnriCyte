@@ -11,6 +11,13 @@
   <description>Turns an Enrichr (or gseapy) enrichment table into a term-gene network in Cytoscape.</description>
   <url>https://github.com/Sanwid/enrichr-to-cytoscape</url>
 
+  <developers>
+    <developer>
+      <name>Sai Sanwid Pradhan</name>
+      <url>https://github.com/Sanwid</url>
+    </developer>
+  </developers>
+
   <licenses>
     <license>
       <name>MIT License</name>
@@ -95,6 +102,8 @@
           <instructions>
             <Bundle-SymbolicName>${bundle.symbolicName}</Bundle-SymbolicName>
             <Bundle-Version>${project.version}</Bundle-Version>
+            <Bundle-Vendor>Sai Sanwid Pradhan</Bundle-Vendor>
+            <Bundle-Copyright>Copyright (c) 2026 Sai Sanwid Pradhan, MIT License</Bundle-Copyright>
             <Bundle-Activator>${bundle.namespace}.internal.CyActivator</Bundle-Activator>
             <Private-Package>${bundle.namespace}.*</Private-Package>
             <Export-Package>!*</Export-Package>
