@@ -1,3 +1,5 @@
+<img src="cytoscape-app/icon/enricyte-icon-128.png" alt="EnriCyte icon" width="96" align="right">
+
 # EnriCyte (Enrichr to Cytoscape)
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24628834.svg)](https://doi.org/10.5281/zenodo.24628834)
