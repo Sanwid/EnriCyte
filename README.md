@@ -140,4 +140,4 @@ MIT License, copyright (c) 2026 Sai Sanwid Pradhan. See [LICENSE](LICENSE). To c
 
 ## AI assistance
 
-This code was developed with AI assistance (Claude, by Anthropic). It is tested against genuine Enrichr and gseapy exports (see `tests/` and `cytoscape-app/src/test`).
+EnriCyte (the web tool and the Cytoscape app) was developed with the assistance of Claude, Anthropic's AI model. It is tested against genuine Enrichr and gseapy exports (see `tests/` and `cytoscape-app/src/test`).

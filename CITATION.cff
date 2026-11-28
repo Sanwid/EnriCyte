@@ -10,8 +10,8 @@ authors:
   - given-names: "Sai Sanwid"
     family-names: "Pradhan"
 license: MIT
-repository-code: "https://github.com/Sanwid/enrichr-to-cytoscape"
-url: "https://github.com/Sanwid/enrichr-to-cytoscape"
+repository-code: "https://github.com/Sanwid/EnriCyte"
+url: "https://github.com/Sanwid/EnriCyte"
 keywords:
   - Enrichr
   - Cytoscape

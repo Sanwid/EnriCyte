@@ -9,7 +9,7 @@
   <packaging>bundle</packaging>
   <name>EnriCyte</name>
   <description>EnriCyte turns an Enrichr (or gseapy) enrichment table into a term-gene network in Cytoscape.</description>
-  <url>https://github.com/Sanwid/enrichr-to-cytoscape</url>
+  <url>https://github.com/Sanwid/EnriCyte</url>
 
   <developers>
     <developer>
