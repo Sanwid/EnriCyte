@@ -18,7 +18,7 @@
   ],
   "related_identifiers": [
     {
-      "identifier": "https://github.com/Sanwid/enrichr-to-cytoscape",
+      "identifier": "https://github.com/Sanwid/EnriCyte",
       "relation": "isSupplementTo",
       "scheme": "url"
     }
