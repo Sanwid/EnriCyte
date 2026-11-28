@@ -22,8 +22,8 @@ import io.github.sanwid.enrichr2cytoscape.internal.core.NetworkModel;
 import io.github.sanwid.enrichr2cytoscape.internal.core.Selection;
 
 /**
- * Command "enrichr import": the same import as the dialog, for scripts (CyREST, Commands panel, py4cytoscape, RCy3).
- * Example: enrichr import file="/path/KEGG_2021_Human_table.txt" cutoff=0.05
+ * Command "enricyte import": the same import as the dialog, for scripts (CyREST, Commands panel, py4cytoscape, RCy3).
+ * Example: enricyte import file="/path/KEGG_2021_Human_table.txt" cutoff=0.05
  */
 public final class ImportCommandTaskFactory extends AbstractTaskFactory {
 	private final CyServiceRegistrar reg;

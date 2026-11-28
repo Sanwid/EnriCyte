@@ -2,19 +2,19 @@
 
 ## Page text (draft)
 
-**Name:** Enrichr to Cytoscape
+**Name:** EnriCyte
 
 **Tagline (one line):** Turn an Enrichr results table into a styled term–gene network in one click.
 
 **Description**
 
-Enrichr to Cytoscape builds a network straight from your Enrichr results: pathways and GO terms become nodes, linked to the genes that drove the enrichment.
+EnriCyte builds a network straight from your Enrichr results: pathways and GO terms become nodes, linked to the genes that drove the enrichment.
 
 - **One-click import.** Choose the table Enrichr exports (*Export entries to table*), or gseapy CSV/TSV output, and click *Create network*. Merge several libraries in one go.
 - **FDR filter you can see.** Keep terms at or below an adjusted P-value (or P-value) cutoff. The dialog shows how many terms pass at 0.001, 0.01, 0.05, 0.1 and 0.25 before you commit. You can also set minimum genes per term and a top-N limit.
 - **Catches damaged files.** Gene names that Excel turned into dates (SEPT2 → 2-Sep, MARCH1 → 1-Mar) are flagged. Decimal commas are never misread. Excel workbooks, PDFs and HTML error pages are refused with a reason. Conflicting duplicate rows and mixed human/mouse libraries are reported.
 - **Styled automatically.** Term colour follows the actual Combined Score and term size follows gene count. Gene colour and size follow degree centrality, so genes shared by many terms stand out. Every Enrichr column is kept as a node attribute for your own mappings.
-- **Scriptable.** An `enrichr import` command works from CyREST, py4cytoscape and RCy3.
+- **Scriptable.** An `enricyte import` command works from CyREST, py4cytoscape and RCy3.
 
 Use EnrichmentMap when you want gene-set similarity networks and clustering of terms. Use this app when you want to see which genes connect your Enrichr terms.
 
@@ -22,7 +22,7 @@ Use EnrichmentMap when you want gene-set similarity networks and clustering of t
 
 **Details / how to use**
 1. In Enrichr, open a library's *Table* view and click *Export entries to table*. Don't open and re-save the file in Excel.
-2. In Cytoscape: *Apps → Enrichr to Cytoscape → Import Enrichr results…*
+2. In Cytoscape: *Apps → EnriCyte → Import Enrichr results…*
 3. Add one or more files, pick the cutoff and click *Create network*.
 
 **Resources:** source code https://github.com/Sanwid/enrichr-to-cytoscape · offline web version: `enrichr_to_cytoscape.html` in the same repository · bug reports: GitHub Issues.
@@ -37,7 +37,7 @@ Use EnrichmentMap when you want gene-set similarity networks and clustering of t
 - [ ] **Test in Cytoscape 3.10.x.** Use *Apps → App Manager → Install from File*, then import each file in `tests/real_data` once.
 - [ ] **Screenshots (3–4).** (1) The import dialog with a real KEGG file loaded, showing the cutoff counts. (2) The resulting network after the layout. (3) The node table showing `degree_centrality` and the Enrichr columns. (4) Optional: a zoom on a hub gene.
 - [ ] **Icon.** A simple square PNG, such as a rectangle linked to small circles in the term/gene colours.
-- [ ] **Release on GitHub.** Tag `app-v1.0.0` and attach `enrichr-to-cytoscape-1.0.0.jar`, so the source and the binary match.
+- [ ] **Release on GitHub.** Tag `app-v1.0.0` and attach `enricyte-1.0.0.jar`, so the source and the binary match.
 - [ ] **Tutorial page.** The README's *Use* section with a sample file (`examples/`) is enough to start.
 
 ## How submission works

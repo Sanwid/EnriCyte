@@ -89,7 +89,7 @@ public final class Loader {
 
 	/** One-line record of the settings, stored on the network so the result can be reproduced. */
 	public static String summary(Selection.Options o, Selection sel, Set<String> libs) {
-		return "Enrichr to Cytoscape: kept terms with " + o.metric.label + " <= " + o.cutoff + " (inclusive)"
+		return "EnriCyte: kept terms with " + o.metric.label + " <= " + o.cutoff + " (inclusive)"
 				+ ", min genes " + o.minGenes + ", top-N " + (o.topN > 0 ? o.topN : "none")
 				+ ", libraries " + String.join(", ", libs)
 				+ ", gene nodes " + (o.copyGenesPerTerm ? "one copy per term" : "shared") + ". Terms kept: " + sel.pass.size() + ".";

@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it using the metadata below."
-title: "Enrichr to Cytoscape"
+title: "EnriCyte: Enrichr to Cytoscape"
 abstract: >-
   Turns Enrichr (and gseapy) enrichment result tables into a term-gene network
   for Cytoscape, as an offline web tool and as a Cytoscape 3.10+ app, with an

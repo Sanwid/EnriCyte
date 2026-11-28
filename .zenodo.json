@@ -1,5 +1,5 @@
 {
-  "title": "Enrichr to Cytoscape",
+  "title": "EnriCyte: Enrichr to Cytoscape",
   "description": "Turns Enrichr (and gseapy) enrichment result tables into a term-gene network for Cytoscape, as an offline web tool and as a Cytoscape 3.10+ app, with an inclusive FDR cutoff, input checks for Excel-damaged files and automatic styling.",
   "upload_type": "software",
   "creators": [
