@@ -1,6 +1,6 @@
 # EnriCyte (Enrichr to Cytoscape)
 
-A single-file, offline browser tool that turns Enrichr enrichment results into a term–gene network you can open directly in Cytoscape.
+EnriCyte is a single-file, offline browser tool (plus a Cytoscape app) that turns Enrichr enrichment results into a term–gene network you can open directly in Cytoscape.
 
 - Pathway/term nodes are linked to their overlapping genes, making a bipartite network. Cytoscape has no true sub-nodes, so genes are separate nodes connected to each term.
 - You choose the FDR (adjusted P-value) cutoff interactively. A curve shows how many terms pass at each cutoff, with preset counts at 0.001 / 0.01 / 0.05 / 0.1 / 0.25.
@@ -19,7 +19,7 @@ The same conversion is also available as the Cytoscape 3.10+ app **EnriCyte** in
    1. In Enrichr, open your results and pick a library tab.
    2. Switch to the *Table* view and click *Export entries to table*.
    3. Don't open and re-save the file in Excel. Excel can turn gene names such as SEPTIN2 or MARCHF1 into dates.
-2. **Open `enrichr_to_cytoscape.html`** in a browser: Chrome, Edge, Firefox or Safari.
+2. **Open `enricyte.html`** in a browser: Chrome, Edge, Firefox or Safari.
 3. **Drop in one or more result tables.** gseapy CSV and TSV output also works.
 4. **Choose the cutoff.** The default is adjusted P-value (FDR) ≤ 0.05, **inclusive**.
    - The curve and the preset buttons show how many terms pass at each cutoff.
@@ -44,8 +44,8 @@ The same conversion is also available as the Cytoscape 3.10+ app **EnriCyte** in
 
 **Fastest route**
 1. File → Import → Network from File → `*.cyjs`. The preview layout is kept.
-2. File → Import → Styles from File → `enrichr_bipartite_style.xml`.
-3. Select the style **Enrichr bipartite**.
+2. File → Import → Styles from File → `enricyte_bipartite_style.xml`.
+3. Select the style **EnriCyte bipartite**.
 
 **Table route (keeps Integer column types)**
 1. Import `*_edges.tsv` as a network into a **new network collection**. Set `source` as Source, `target` as Target and `interaction` as Interaction Type.
@@ -77,7 +77,7 @@ Gene colour follows `degree_centrality` on a linear scale of the actual value. T
 | File | Contents |
 |---|---|
 | `*.cyjs` | Network with layout and all node and edge attributes |
-| `enrichr_bipartite_style.xml` | Style: terms are rectangles sized by gene count and coloured by Combined Score; genes are circles, darker and bigger when shared by more terms |
+| `enricyte_bipartite_style.xml` | Style: terms are rectangles sized by gene count and coloured by Combined Score; genes are circles, darker and bigger when shared by more terms |
 | `*_edges.tsv` | One row per term–gene pair, with P, adjusted P, combined score and odds ratio |
 | `*_nodes.tsv` | One row per node. Term rows carry every original Enrichr column, plus `overlap_k`, `term_set_size` and `gene_ratio` |
 | `*_filtered_terms.tsv` | The passing Enrichr rows, exactly as they appear in the input |
@@ -132,7 +132,7 @@ Also checked manually: a test network was loaded in Cytoscape 3.10.5 (macOS) via
 
 ## Development
 
-Edit `src/core.js` (all logic, no DOM) and `src/ui.html`. Then run `python3 src/build.py` to regenerate the single-file `enrichr_to_cytoscape.html`.
+Edit `src/core.js` (all logic, no DOM) and `src/ui.html`. Then run `python3 src/build.py` to regenerate the single-file `enricyte.html`.
 
 ## License and citation
 

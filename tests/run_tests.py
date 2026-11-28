@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-End-to-end tests for enrichr_to_cytoscape.html.
+End-to-end tests for enricyte.html (the EnriCyte web tool).
 
 Each case writes an input file, drives the real GUI in headless Chromium (driver.js),
 clicks "Download everything", unzips the result and compares it with an INDEPENDENT

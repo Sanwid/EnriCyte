@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Enrichr to Cytoscape</title>
+<title>EnriCyte – Enrichr to Cytoscape</title>
 <style>
 :root{
   --bg:#f6f7f9; --panel:#ffffff; --ink:#1d2330; --muted:#5f6b7a; --line:#dfe3e8;
@@ -84,7 +84,7 @@ code{background:var(--bg);padding:1px 4px;border-radius:4px}
 </head>
 <body class="empty">
 <header>
-  <h1>Enrichr to Cytoscape <small id="ver"></small></h1>
+  <h1>EnriCyte <small id="ver"></small></h1>
   <p>Load Enrichr result tables, pick an FDR cutoff, export a term–gene network ready for Cytoscape. Everything runs in your browser; no data leaves your computer.</p>
 </header>
 <main>
@@ -140,7 +140,7 @@ code{background:var(--bg);padding:1px 4px;border-radius:4px}
       <button id="exReport" disabled>Report (.txt)</button>
     </details>
     <details style="margin-top:10px"><summary>How to open in Cytoscape</summary>
-      <p><b>Fastest:</b> File → Import → Network from File → the <code>.cyjs</code>. Then File → Import → Styles from File → the <code>.xml</code>, and pick style <i>Enrichr bipartite</i> in the Style panel. The layout from the preview is kept.</p>
+      <p><b>Fastest:</b> File → Import → Network from File → the <code>.cyjs</code>. Then File → Import → Styles from File → the <code>.xml</code>, and pick style <i>EnriCyte bipartite</i> in the Style panel. The layout from the preview is kept.</p>
       <p><b>Table route:</b> File → Import → Network from File → <code>_edges.tsv</code>; set <i>source</i> as Source Node, <i>target</i> as Target Node, <i>interaction</i> as Interaction Type. Then File → Import → Table from File → <code>_nodes.tsv</code>, key column <i>name</i>, import as Node Table Columns. Import the edge table into a <i>new network collection</i>, not the one holding the .cyjs network, or the two will share a node table. Apply the style and run a layout.</p>
       <p><b>Column types:</b> Cytoscape reads every number in a .cyjs file as Double, so whole-number columns such as Rank arrive as decimals. The table route keeps them as Integer. The values are identical either way.</p>
       <p>The <code>_REPORT.txt</code> records the input files (with checksums), the exact cutoff rule, every term left out and why, all input warnings, and the verification result. Keep it with your figures.</p>
@@ -374,7 +374,7 @@ $("exEdges").onclick = () => busy(() => { const r = runExport(); if (r) { downlo
 $("exNodes").onclick = () => busy(() => { const r = runExport(); if (r) { download(r.names.nodes, r.files.nodes, "text/tab-separated-values"); done(r.names.nodes, r); } });
 $("exTerms").onclick = () => busy(() => { const r = runExport(); if (r) { download(r.names.terms, r.files.terms, "text/tab-separated-values"); done(r.names.terms, r); } });
 $("exReport").onclick = () => busy(() => { const r = runExport(); if (r) { download(r.reportName, r.report, "text/plain"); done(r.reportName, r); } });
-$("exStyle").onclick = () => download("enrichr_bipartite_style.xml", E.STYLE_XML, "application/xml");
+$("exStyle").onclick = () => download("enricyte_bipartite_style.xml", E.STYLE_XML, "application/xml");
 
 /* ---------- presets & charts ---------- */
 function fmtNum(v){ return Math.abs(v) >= 100 ? v.toFixed(0) : String(+v.toPrecision(3)); }

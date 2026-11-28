@@ -18,11 +18,11 @@ import org.cytoscape.view.vizmap.VisualStyleFactory;
 import org.cytoscape.view.vizmap.mappings.DiscreteMapping;
 
 /**
- * The "Enrichr bipartite" style: colours and sizes come from the node_color / node_size columns the app computes,
+ * The "EnriCyte bipartite" style: colours and sizes come from the node_color / node_size columns the app computes,
  * shapes from the node type (term = rounded rectangle, gene = circle). Same as the web tool's style XML.
  */
 final class StyleBuilder {
-	static final String TITLE = "Enrichr bipartite";
+	static final String TITLE = "EnriCyte bipartite";
 
 	private StyleBuilder() {}
 

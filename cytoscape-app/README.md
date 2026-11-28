@@ -1,6 +1,6 @@
 # EnriCyte — Cytoscape app
 
-EnriCyte is a Cytoscape 3.10+ app that turns an Enrichr results table into a term–gene network in one step. It is the in-Cytoscape version of the web tool in this repository (`enrichr_to_cytoscape.html`) and follows the same rules.
+EnriCyte is a Cytoscape 3.10+ app that turns an Enrichr results table into a term–gene network in one step. It is the in-Cytoscape version of the web tool in this repository (`enricyte.html`) and follows the same rules.
 
 ## What it does
 
@@ -9,7 +9,7 @@ EnriCyte is a Cytoscape 3.10+ app that turns an Enrichr results table into a ter
 - **FDR cutoff.** Adjusted P-value (or raw P-value) ≤ cutoff, inclusive. Counts at 0.001 / 0.01 / 0.05 / 0.1 / 0.25 are shown while you choose. Optional minimum genes per term, top-N limit, library choice.
 - **Input checks.** Excel files, PDFs, gzip and HTML pages are refused with a reason. Gene names that Excel turned into dates (e.g. `1-Sep`, `2-Mar`) are flagged. Decimal commas (`0,05`) are never read as numbers. Conflicting duplicate rows, adjusted P below raw P, Overlap counts that disagree with the gene list, and mixed human/mouse libraries are reported.
 - **Network.** Terms are rounded rectangles linked to their genes (circles). Gene nodes are shared by default, or copied per term.
-- **Automatic style "Enrichr bipartite".** Term colour = actual Combined Score on a linear scale (palest = lowest exported term, darkest = highest; grey = no score). Term size = number of genes. Gene colour and size = degree centrality.
+- **Automatic style "EnriCyte bipartite".** Term colour = actual Combined Score on a linear scale (palest = lowest exported term, darkest = highest; grey = no score). Term size = number of genes. Gene colour and size = degree centrality.
 - **Attributes.** Every input column is copied onto the term nodes (NA → empty). Genes get `degree` (number of exported terms that contain the gene) and `degree_centrality` (degree ÷ number of exported terms). Terms get `degree` (genes in the term) and `degree_centrality` (degree ÷ unique exported genes). The settings used are stored in the network table column `enrichr_settings`.
 
 ## Scripting

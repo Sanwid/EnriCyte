@@ -43,5 +43,5 @@ PASS  REAL: gseapy results TSV
 PASS  REAL: gseapy CSV + reports with differently formatted numbers
 PASS  REAL: mouse KEGG 2019
 PASS  REAL: human + mouse libraries mixed is flagged
-PASS  large file: 6000 terms (GO-sized) (load 255 ms, export 12910 ms)
+PASS  large file: 6000 terms (GO-sized) (load 243 ms, export 10404 ms)
 46 passed, 0 failed, 46 cases
