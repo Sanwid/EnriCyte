@@ -1,4 +1,4 @@
-# Enrichr to Cytoscape
+# EnriCyte (Enrichr to Cytoscape)
 
 A single-file, offline browser tool that turns Enrichr enrichment results into a term–gene network you can open directly in Cytoscape.
 
@@ -11,7 +11,7 @@ No install and no server. Your data never leaves your computer.
 
 ## Cytoscape app
 
-The same conversion is also available as a Cytoscape 3.10+ app in [`cytoscape-app/`](cytoscape-app/README.md). Use *Apps → Enrichr to Cytoscape → Import Enrichr results…* to build and style the network directly inside Cytoscape.
+The same conversion is also available as the Cytoscape 3.10+ app **EnriCyte** in [`cytoscape-app/`](cytoscape-app/README.md). Use *Apps → EnriCyte → Import Enrichr results…* to build and style the network directly inside Cytoscape.
 
 ## Use
 

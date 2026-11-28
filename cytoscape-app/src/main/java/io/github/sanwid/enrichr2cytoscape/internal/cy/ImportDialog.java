@@ -51,7 +51,7 @@ import io.github.sanwid.enrichr2cytoscape.internal.core.Metric;
 import io.github.sanwid.enrichr2cytoscape.internal.core.NetworkModel;
 import io.github.sanwid.enrichr2cytoscape.internal.core.Selection;
 
-/** Apps → Enrichr to Cytoscape → Import Enrichr results… */
+/** Apps → EnriCyte → Import Enrichr results… */
 final class ImportDialog extends JDialog {
 	private static final double[] PRESETS = { 0.001, 0.01, 0.05, 0.1, 0.25 };
 	private static final Color ERR = new Color(0xB0, 0x20, 0x20);
@@ -76,7 +76,7 @@ final class ImportDialog extends JDialog {
 	private final JButton create = new JButton("Create network");
 
 	ImportDialog(Window owner, CyServiceRegistrar reg) {
-		super(owner, "Import Enrichr results", ModalityType.MODELESS);
+		super(owner, "EnriCyte – Import Enrichr results", ModalityType.MODELESS);
 		this.reg = reg;
 		setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 		build();

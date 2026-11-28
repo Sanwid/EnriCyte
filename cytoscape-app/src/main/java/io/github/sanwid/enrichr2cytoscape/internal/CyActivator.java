@@ -23,13 +23,13 @@ public class CyActivator extends AbstractCyActivator {
 	public void start(BundleContext bc) {
 		CyServiceRegistrar reg = getService(bc, CyServiceRegistrar.class);
 
-		registerService(bc, new ImportAction(reg, "Import Enrichr results…", "Apps.Enrichr to Cytoscape", 1.0f), CyAction.class, new Properties());
-		registerService(bc, new ImportAction(reg, "Enrichr results (term–gene network)…", "File.Import.Network", 10.0f), CyAction.class, new Properties());
+		registerService(bc, new ImportAction(reg, "Import Enrichr results…", "Apps.EnriCyte", 1.0f), CyAction.class, new Properties());
+		registerService(bc, new ImportAction(reg, "Enrichr results with EnriCyte (term–gene network)…", "File.Import.Network", 10.0f), CyAction.class, new Properties());
 
 		Properties cmd = new Properties();
-		cmd.setProperty(COMMAND_NAMESPACE, "enrichr");
+		cmd.setProperty(COMMAND_NAMESPACE, "enricyte");
 		cmd.setProperty(COMMAND, "import");
-		cmd.setProperty(COMMAND_DESCRIPTION, "Build a term–gene network from an Enrichr results table");
+		cmd.setProperty(COMMAND_DESCRIPTION, "EnriCyte: build a term–gene network from an Enrichr results table");
 		cmd.setProperty(COMMAND_LONG_DESCRIPTION,
 				"Reads an Enrichr 'Export entries to table' file (or gseapy CSV/TSV), keeps terms whose adjusted P-value (or P-value) "
 						+ "is at or below the cutoff, and creates a network of term nodes linked to their genes, with the 'Enrichr bipartite' style.");

@@ -47,7 +47,7 @@ public final class BuildNetworkTask extends AbstractTask implements ObservableTa
 
 	@Override
 	public void run(TaskMonitor tm) {
-		tm.setTitle("Enrichr to Cytoscape");
+		tm.setTitle("EnriCyte");
 		tm.setStatusMessage("Creating network…");
 		network = reg.getService(CyNetworkFactory.class).createNetwork();
 		String name = reg.getService(CyNetworkNaming.class).getSuggestedNetworkTitle(title);
