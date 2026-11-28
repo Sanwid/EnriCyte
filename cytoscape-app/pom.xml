@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>io.github.sanwid</groupId>
+  <artifactId>enrichr-to-cytoscape</artifactId>
+  <version>1.0.0</version>
+  <packaging>bundle</packaging>
+  <name>Enrichr to Cytoscape</name>
+  <description>Turns an Enrichr (or gseapy) enrichment table into a term-gene network in Cytoscape.</description>
+  <url>https://github.com/Sanwid/enrichr-to-cytoscape</url>
+
+  <licenses>
+    <license>
+      <name>MIT License</name>
+      <url>https://opensource.org/licenses/MIT</url>
+    </license>
+  </licenses>
+
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <maven.compiler.release>17</maven.compiler.release>
+    <cytoscape.api.version>3.10.5</cytoscape.api.version>
+    <bundle.symbolicName>io.github.sanwid.enrichr2cytoscape</bundle.symbolicName>
+    <bundle.namespace>io.github.sanwid.enrichr2cytoscape</bundle.namespace>
+  </properties>
+
+  <repositories>
+    <repository>
+      <id>cytoscape_releases</id>
+      <name>Cytoscape Releases</name>
+      <url>https://nrnb-nexus.ucsd.edu/repository/cytoscape_releases/</url>
+      <snapshots><enabled>false</enabled></snapshots>
+      <releases><enabled>true</enabled></releases>
+    </repository>
+  </repositories>
+
+  <dependencies>
+    <!-- Everything below is supplied by Cytoscape at runtime (provided scope). -->
+    <dependency>
+      <groupId>org.cytoscape</groupId>
+      <artifactId>api-bundle</artifactId>
+      <version>${cytoscape.api.version}</version>
+      <scope>provided</scope>
+      <exclusions>
+        <exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.osgi</groupId>
+      <artifactId>org.osgi.core</artifactId>
+      <version>6.0.0</version>
+      <scope>provided</scope>
+    </dependency>
+
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+      <version>2.17.2</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>5.10.2</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.13.0</version>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.2.5</version>
+        <configuration>
+          <systemPropertyVariables>
+            <!-- Real Enrichr exports shared with the web tool's test-suite -->
+            <e2c.realData>${project.basedir}/../tests/real_data</e2c.realData>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.felix</groupId>
+        <artifactId>maven-bundle-plugin</artifactId>
+        <version>5.1.9</version>
+        <extensions>true</extensions>
+        <configuration>
+          <instructions>
+            <Bundle-SymbolicName>${bundle.symbolicName}</Bundle-SymbolicName>
+            <Bundle-Version>${project.version}</Bundle-Version>
+            <Bundle-Activator>${bundle.namespace}.internal.CyActivator</Bundle-Activator>
+            <Private-Package>${bundle.namespace}.*</Private-Package>
+            <Export-Package>!*</Export-Package>
+            <Import-Package>*</Import-Package>
+            <_noimportjava>true</_noimportjava>
+            <Include-Resource>{maven-resources},META-INF/LICENSE=${project.basedir}/../LICENSE</Include-Resource>
+          </instructions>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

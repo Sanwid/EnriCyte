@@ -1,0 +1,45 @@
+# Enrichr to Cytoscape — Cytoscape app
+
+A Cytoscape 3.10+ app that turns an Enrichr results table into a term–gene network in one step. It is the in-Cytoscape version of the web tool in this repository (`enrichr_to_cytoscape.html`) and follows the same rules.
+
+## What it does
+
+- **Import from a menu.** *Apps → Enrichr to Cytoscape → Import Enrichr results…* (also under *File → Import → Network*).
+- **Reads Enrichr and gseapy output.** Enrichr's *Export entries to table* `.txt`, and gseapy CSV/TSV (with a `Gene_set` column). Several files can be merged; each keeps its library name.
+- **FDR cutoff.** Adjusted P-value (or raw P-value) ≤ cutoff, inclusive. Counts at 0.001 / 0.01 / 0.05 / 0.1 / 0.25 are shown while you choose. Optional minimum genes per term, top-N limit, library choice.
+- **Input checks.** Excel files, PDFs, gzip and HTML pages are refused with a reason. Gene names that Excel turned into dates (e.g. `1-Sep`, `2-Mar`) are flagged. Decimal commas (`0,05`) are never read as numbers. Conflicting duplicate rows, adjusted P below raw P, Overlap counts that disagree with the gene list, and mixed human/mouse libraries are reported.
+- **Network.** Terms are rounded rectangles linked to their genes (circles). Gene nodes are shared by default, or copied per term.
+- **Automatic style "Enrichr bipartite".** Term colour = actual Combined Score on a linear scale (palest = lowest exported term, darkest = highest; grey = no score). Term size = number of genes. Gene colour and size = degree centrality.
+- **Attributes.** Every input column is copied onto the term nodes (NA → empty). Genes get `degree` (number of exported terms that contain the gene) and `degree_centrality` (degree ÷ number of exported terms). Terms get `degree` (genes in the term) and `degree_centrality` (degree ÷ unique exported genes). The settings used are stored in the network table column `enrichr_settings`.
+
+## Scripting
+
+The app adds a command, usable from the Commands panel, CyREST, py4cytoscape or RCy3:
+
+```
+enrichr import file="/path/KEGG_2021_Human_table.txt" cutoff=0.05
+```
+
+Arguments: `file`, `moreFiles` (further paths separated by `;`), `metric` (`adjusted` or `p`), `cutoff`, `minGenes`, `topN`, `copyGenesPerTerm`, `networkName`. Over CyREST: `POST http://localhost:1234/v1/commands/enrichr/import` with a JSON body; the reply holds the network SUID, term/gene/edge counts and any warnings.
+
+## Build
+
+Needs Java 17+ and Maven.
+
+```
+cd cytoscape-app
+mvn package
+```
+
+The app is `target/enrichr-to-cytoscape-<version>.jar`. Install it in Cytoscape with *Apps → App Manager → Install from File…*.
+
+The Cytoscape API comes from Cytoscape's Maven repository (`nrnb-nexus.ucsd.edu`), declared in `pom.xml`.
+
+## Tests
+
+`mvn test` runs:
+
+- every end-to-end case of the web tool (`../tests/run_tests.py`), including the genuine Enrichr exports in `../tests/real_data`. Expected selections come from that suite's independent Python oracle. `python3 tests/make_fixtures.py` regenerates the fixtures in `src/test/resources/cases`. The 6000-term case is too large to commit and is replaced by a generated one in `CoreUnitTest`.
+- `CoreUnitTest`: column typing, reserved column names, refused file types, Excel date detection, and speed on 6000 terms.
+
+These tests cover reading, filtering and the network model. The Cytoscape-facing part (menu, dialog, style, layout) is checked by hand in Cytoscape.
