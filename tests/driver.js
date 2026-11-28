@@ -4,7 +4,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   const c = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1400, height: 1000 }, acceptDownloads: true });
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-  await p.goto('file://' + path.resolve(__dirname, '../enrichr_to_cytoscape.html'));
+  await p.goto('file://' + path.resolve(__dirname, '../enricyte.html'));
   const t0 = Date.now();
   for (const f of c.files) { await p.setInputFiles('#file', f); await p.waitForTimeout(200); }
   const loadMs = Date.now() - t0;

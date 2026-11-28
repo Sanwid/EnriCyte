@@ -25,7 +25,7 @@ Use EnrichmentMap when you want gene-set similarity networks and clustering of t
 2. In Cytoscape: *Apps → EnriCyte → Import Enrichr results…*
 3. Add one or more files, pick the cutoff and click *Create network*.
 
-**Resources:** source code https://github.com/Sanwid/enrichr-to-cytoscape · offline web version: `enrichr_to_cytoscape.html` in the same repository · bug reports: GitHub Issues.
+**Resources:** source code https://github.com/Sanwid/enrichr-to-cytoscape · offline web version: `enricyte.html` in the same repository · bug reports: GitHub Issues.
 
 **Works with:** Cytoscape 3.10 and later (3.x).
 

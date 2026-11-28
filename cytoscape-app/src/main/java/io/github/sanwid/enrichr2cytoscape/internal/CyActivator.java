@@ -32,7 +32,7 @@ public class CyActivator extends AbstractCyActivator {
 		cmd.setProperty(COMMAND_DESCRIPTION, "EnriCyte: build a term–gene network from an Enrichr results table");
 		cmd.setProperty(COMMAND_LONG_DESCRIPTION,
 				"Reads an Enrichr 'Export entries to table' file (or gseapy CSV/TSV), keeps terms whose adjusted P-value (or P-value) "
-						+ "is at or below the cutoff, and creates a network of term nodes linked to their genes, with the 'Enrichr bipartite' style.");
+						+ "is at or below the cutoff, and creates a network of term nodes linked to their genes, with the 'EnriCyte bipartite' style.");
 		cmd.setProperty(COMMAND_SUPPORTS_JSON, "true");
 		cmd.setProperty("commandExampleJSON", "{\"network\": 101, \"terms\": 42, \"genes\": 310, \"edges\": 520, \"warnings\": []}");
 		registerService(bc, new ImportCommandTaskFactory(reg), TaskFactory.class, cmd);

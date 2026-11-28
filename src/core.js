@@ -1,4 +1,4 @@
-/* Enrichr → Cytoscape core logic. Pure functions, no DOM. Runs in the browser and in Node (for tests). */
+/* EnriCyte (Enrichr → Cytoscape) core logic. Pure functions, no DOM. Runs in the browser and in Node (for tests). */
 (function (root) {
 "use strict";
 const VERSION = "1.5.0";
@@ -395,15 +395,15 @@ function cyjs(net, positions, netAttrs) {
     EDGE_COLS.forEach(c => { if (!isNull(e[c])) d[c] = e[c]; });
     return { data: d };
   });
-  const doc = { format_version: "1.0", generated_by: "enrichr_to_cytoscape " + VERSION, target_cytoscapejs_version: "~2.1",
+  const doc = { format_version: "1.0", generated_by: "EnriCyte " + VERSION, target_cytoscapejs_version: "~2.1",
     data: netAttrs, elements: { nodes, edges } };
   // Cytoscape types a column from its values: write Double columns with a decimal point so 18 and 18.5 share one type.
   return JSON.stringify(doc, (k, v) => (floats.has(k) || k === "x" || k === "y") && typeof v === "number" && Number.isInteger(v) ? "__F__" + v : v)
     .replace(/"__F__(-?\d+)"/g, "$1.0");
 }
 const STYLE_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<vizmap documentVersion="3.0" id="VizMap-enrichr">
-  <visualStyle name="Enrichr bipartite">
+<vizmap documentVersion="3.0" id="VizMap-enricyte">
+  <visualStyle name="EnriCyte bipartite">
     <network>
       <visualProperty name="NETWORK_BACKGROUND_PAINT" default="#FFFFFF"/>
     </network>
@@ -588,7 +588,7 @@ function buildExport(state) {
   if (!sel.pass.length) return { ok: false, error: "No terms pass the current filters; nothing to export." };
   const net = buildNetwork(sel.pass, terms, opts);
   const metricName = opts.metric === "p" ? "P-value" : "Adjusted P-value";
-  const netAttrs = { name: state.netName, shared_name: state.netName, tool: "enrichr_to_cytoscape " + VERSION,
+  const netAttrs = { name: state.netName, shared_name: state.netName, tool: "EnriCyte " + VERSION,
     cutoff_column: metricName, cutoff_rule: `${metricName} <= ${opts.cutoffText}`, cutoff: opts.cutoff,
     min_genes: opts.minGenes, top_n: opts.topN, gene_nodes: opts.geneMode,
     libraries: [...opts.libs].join("; "), input_files: state.inputs.map(i => `${i.name} (sha256 ${i.sha256})`).join("; "),
@@ -596,8 +596,8 @@ function buildExport(state) {
     created: state.now.toISOString() };
   const files = { edges: edgesTSV(net), nodes: nodesTSV(net), cyjs: cyjs(net, state.positions, netAttrs), terms: filteredTermsTSV(sel.pass, unionHeader(terms)) };
   const v = verify({ terms, sel, opts, net, files });
-  const base = (state.netName || "enrichr_network").replace(/[^\w.-]+/g, "_");
-  const names = { cyjs: `${base}.cyjs`, edges: `${base}_edges.tsv`, nodes: `${base}_nodes.tsv`, terms: `${base}_filtered_terms.tsv`, style: "enrichr_bipartite_style.xml" };
+  const base = (state.netName || "enricyte_network").replace(/[^\w.-]+/g, "_");
+  const names = { cyjs: `${base}.cyjs`, edges: `${base}_edges.tsv`, nodes: `${base}_nodes.tsv`, terms: `${base}_filtered_terms.tsv`, style: "enricyte_bipartite_style.xml" };
   const out = { cyjs: files.cyjs, edges: files.edges, nodes: files.nodes, terms: files.terms, style: STYLE_XML };
   const hashes = Object.fromEntries(Object.entries(out).map(([k, s]) => [k, sha256(s)]));
   const report = makeReport(state, sel, net, v, names, hashes, metricName);
@@ -619,7 +619,7 @@ function unionHeader(terms) { const s = []; terms.forEach(t => Object.keys(t.met
 function makeReport(state, sel, net, v, names, hashes, metricName) {
   const { terms, opts } = state;
   const L = [];
-  L.push(`Enrichr → Cytoscape export report`, `Tool version: ${VERSION}`, `Created: ${state.now.toISOString()}`, ``);
+  L.push(`EnriCyte export report (Enrichr → Cytoscape)`, `Tool version: ${VERSION}`, `Created: ${state.now.toISOString()}`, ``);
   L.push(`INPUT FILES`);
   state.inputs.forEach(i => L.push(`  ${i.name}  ${i.size} bytes  ${i.rows} valid terms  sha256 ${i.sha256}`));
   L.push(``, `SELECTION RULE`, `  Cutoff column: ${metricName}`, `  A term is kept when ${metricName} <= ${opts.cutoffText} (inclusive)`,
@@ -653,7 +653,7 @@ function makeReport(state, sel, net, v, names, hashes, metricName) {
   v.fails.forEach(f => L.push(`  ! ${f}`));
   L.push(``, `OUTPUT FILES (sha256)`);
   Object.entries(names).forEach(([k, n]) => L.push(`  ${n}  ${hashes[k]}`));
-  L.push(``, `HOW TO OPEN IN CYTOSCAPE`, `  File > Import > Network from File > ${names.cyjs}`, `  File > Import > Styles from File > ${names.style}, then choose style "Enrichr bipartite".`,
+  L.push(``, `HOW TO OPEN IN CYTOSCAPE`, `  File > Import > Network from File > ${names.cyjs}`, `  File > Import > Styles from File > ${names.style}, then choose style "EnriCyte bipartite".`,
     `  Note: Cytoscape reads every number in a .cyjs file as Double (decimal), including whole-number columns such as Rank.`,
     `  If you need Integer column types, use the table route: import ${names.edges} as a network (new network collection), then ${names.nodes} as node table columns: File > Import > Table from File, "Import Data as: Node Table Columns", "Where to Import Table Data: To a Network Collection", key column "shared name" in the network and "name" in the file.`, ``);
   return L.join("\n");
