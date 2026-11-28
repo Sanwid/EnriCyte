@@ -1,0 +1,7 @@
+Term	Overlap	P-value	Adjusted P-value	Old P-value	Old Adjusted P-value	Odds Ratio	Combined Score	Genes
+Exactly 0.05	2/200	0.001	0.05	0	0	5.5	69.0776	A1;A2
+Sci 5e-2	1/200	0.001	5e-2	0	0	5.5	69.0776	A3
+Just above	1/200	0.001	0.0500000001	0	0	5.5	69.0776	A4
+Just below	1/200	0.001	0.049999999	0	0	5.5	69.0776	A5
+One	1/200	0.9	1	0	0	5.5	1.0536	A6
+Zero	1/200	0	0	0	0	5.5	6907.7553	A7

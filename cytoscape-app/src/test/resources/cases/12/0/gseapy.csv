@@ -1,0 +1,4 @@
+Gene_set,Term,Overlap,P-value,Adjusted P-value,Old P-value,Old Adjusted P-value,Odds Ratio,Combined Score,Genes
+GO_Biological_Process_2023,"Regulation of ""X"", and Y (GO:0001)",3/50,1e-5,2e-4,0,0,3.2,40.1,TP53;MDM2;BAX
+GO_Biological_Process_2023,Plain term (GO:0002),2/40,1e-3,0.01,0,0,2,10,MYC;EGFR
+KEGG_2021_Human,Plain term (GO:0002),2/40,1e-3,0.02,0,0,2,10,MYC;KRAS

@@ -9,6 +9,10 @@ A single-file, offline browser tool that turns Enrichr enrichment results into a
 
 No install and no server. Your data never leaves your computer.
 
+## Cytoscape app
+
+The same conversion is also available as a Cytoscape 3.10+ app in [`cytoscape-app/`](cytoscape-app/README.md). Use *Apps → Enrichr to Cytoscape → Import Enrichr results…* to build and style the network directly inside Cytoscape.
+
 ## Use
 
 1. **Get the Enrichr table.**

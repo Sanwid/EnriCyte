@@ -1,0 +1,6 @@
+Term	Overlap	P-value	Adjusted P-value	Old P-value	Old Adjusted P-value	Odds Ratio	Combined Score	Genes
+Tie 0	1/200	1e-5	0.001	0	0	5.5	10	G0
+Tie 1	1/200	1e-5	0.001	0	0	5.5	10	G1
+Tie 2	1/200	1e-5	0.001	0	0	5.5	10	G2
+Tie 3	1/200	1e-5	0.001	0	0	5.5	10	G3
+Tie 4	1/200	1e-5	0.001	0	0	5.5	10	G4

@@ -1,0 +1,3 @@
+Term	Overlap	P-value	Adjusted P-value	Old P-value	Old Adjusted P-value	Odds Ratio	Combined Score	Genes
+M1	2/200	1e-5	1e-4	0	0	5.5	115.1293	Trp53;Mdm2
+M2	2/200	1e-5	1e-4	0	0	5.5	115.1293	TRP53;Bax
