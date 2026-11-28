@@ -31,7 +31,7 @@ Use EnrichmentMap when you want gene-set similarity networks and clustering of t
 
 ## Before submitting
 
-- [ ] **License.** The repository has no license yet. The App Store asks for a license link and recommends LGPL, the license Cytoscape itself uses. MIT is a common alternative. Add a `LICENSE` file at the repository root and set the same license in `cytoscape-app/pom.xml` (currently MIT).
+- [x] **License.** MIT (`LICENSE` at the repository root). Add the link https://github.com/Sanwid/enrichr-to-cytoscape/blob/main/LICENSE on the app page.
 - [ ] **Test in Cytoscape 3.10.x.** Use *Apps → App Manager → Install from File*, then import each file in `tests/real_data` once.
 - [ ] **Screenshots (3–4).** (1) The import dialog with a real KEGG file loaded, showing the cutoff counts. (2) The resulting network after the layout. (3) The node table showing `degree_centrality` and the Enrichr columns. (4) Optional: a zoom on a hub gene.
 - [ ] **Icon.** A simple square PNG, such as a rectangle linked to small circles in the term/gene colours.

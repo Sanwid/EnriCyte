@@ -133,3 +133,11 @@ Also checked manually: a test network was loaded in Cytoscape 3.10.5 (macOS) via
 ## Development
 
 Edit `src/core.js` (all logic, no DOM) and `src/ui.html`. Then run `python3 src/build.py` to regenerate the single-file `enrichr_to_cytoscape.html`.
+
+## License and citation
+
+MIT License. See [LICENSE](LICENSE). To cite this software, use [CITATION.cff](CITATION.cff) (GitHub shows a "Cite this repository" button). Releases are archived on Zenodo using [.zenodo.json](.zenodo.json).
+
+## AI assistance
+
+This code was developed with AI assistance (Claude, by Anthropic). It is tested against genuine Enrichr and gseapy exports (see `tests/` and `cytoscape-app/src/test`).

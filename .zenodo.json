@@ -1,0 +1,13 @@
+{
+  "title": "Enrichr to Cytoscape",
+  "description": "Turns Enrichr (and gseapy) enrichment result tables into a term-gene network for Cytoscape, as an offline web tool and as a Cytoscape 3.10+ app, with an inclusive FDR cutoff, input checks for Excel-damaged files and automatic styling.",
+  "upload_type": "software",
+  "creators": [
+    { "name": "Sanwid" }
+  ],
+  "license": "MIT",
+  "keywords": ["Enrichr", "Cytoscape", "enrichment analysis", "gene set enrichment", "network visualization", "bioinformatics"],
+  "related_identifiers": [
+    { "identifier": "https://github.com/Sanwid/enrichr-to-cytoscape", "relation": "isSupplementTo", "scheme": "url" }
+  ]
+}

@@ -100,6 +100,7 @@
             <Export-Package>!*</Export-Package>
             <Import-Package>*</Import-Package>
             <_noimportjava>true</_noimportjava>
+            <Include-Resource>{maven-resources},META-INF/LICENSE=${project.basedir}/../LICENSE</Include-Resource>
           </instructions>
         </configuration>
       </plugin>
