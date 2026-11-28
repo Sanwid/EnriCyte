@@ -40,7 +40,7 @@ Use EnrichmentMap when you want gene-set similarity networks and clustering of t
 - [x] **License.** MIT (`LICENSE` at the repository root). Add the link https://github.com/Sanwid/EnriCyte/blob/main/LICENSE on the app page.
 - [ ] **Test in Cytoscape 3.10.x.** Use *Apps → App Manager → Install from File*, then import each file in `tests/real_data` once.
 - [ ] **Screenshots (3–4).** (1) The import dialog with a real KEGG file loaded, showing the cutoff counts. (2) The resulting network after the layout. (3) The node table showing `degree_centrality` and the Enrichr columns. (4) Optional: a zoom on a hub gene.
-- [ ] **Icon.** A simple square PNG, such as a rectangle linked to small circles in the term/gene colours.
+- [x] **Icon.** Upload `cytoscape-app/icon/enricyte-icon-512.png` (square, transparent corners). Source SVG and 128/32 px versions are in the same folder.
 - [x] **Release on GitHub.** Tag `v1.0.0` and attach `enricyte-1.0.0.jar`, so the source and the binary match.
 - [ ] **Tutorial page.** The README's *Use* section with a sample file (`examples/`) is enough to start.
 
